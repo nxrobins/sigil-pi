@@ -856,6 +856,38 @@ def test_product_contract_states_retry_idempotency_and_state_schema_rules():
         assert rule in state, f"state compatibility contract lost required rule: {rule}"
 
 
+def _load_worker_source(source):
+    worker = next(node for node in ast.parse(source).body
+                  if isinstance(node, ast.FunctionDef) and node.name == "_worker")
+    return ast.get_source_segment(source, worker)
+
+
+def test_load_harness_scores_a_429_as_the_api_defines_it():
+    """A 429 is rejected before the requested operation begins (docs/api.md).
+    The load harness scored every one as a failed request, so a service that
+    refused the turns it could not take on time failed criterion 2 for
+    refusing them, and a refused continuity check failed criterion 5. Pinned
+    together: the API rule the harness relies on, the criterion that says how
+    a 429 is scored, and the client loop's order, which sets a 429 apart
+    before anything records a measured request."""
+    def flat(path):
+        return " ".join((PI_ROOT / path).read_text().split())
+    rule = ("A `429` response is rejected before the requested operation begins "
+            "and may be retried after its `Retry-After` delay")
+    assert rule in flat("docs/api.md"), (
+        "the API contract lost the rule the load harness scores a 429 by")
+    assert "A `429` is not a measured response" in flat("docs/capacity.md"), (
+        "docs/capacity.md criterion 2 no longer says how a 429 is scored")
+    source = (PI_ROOT / "scripts" / "load_test.py").read_text()
+    assert re.search(r"^RETRY_SAFE_STATUS = 429$", source, re.M), (
+        "scripts/load_test.py no longer names the status the API defines as retry-safe")
+    worker = _load_worker_source(source)
+    refused = worker.find('result["status"] == RETRY_SAFE_STATUS')
+    recorded = worker.find("stats.record(")
+    assert 0 <= refused < recorded and worker.count("stats.record(") == 1, (
+        "the load client must set a 429 apart before it records a measured request")
+
+
 def test_readme_tools_table_matches_the_manifest():
     """The README table is how a reader learns the toolset, and the manifest
     is what the agent actually offers. Nothing tied them together, so adding

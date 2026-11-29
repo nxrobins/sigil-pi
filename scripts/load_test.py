@@ -46,6 +46,12 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 ERROR_CODE_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 # docs/capacity.md criterion 8 names this counter, as /v1/metrics reports it.
 REPLACEMENT_COUNTER = "runtime_unhealthy_replacements_total"
+# docs/api.md: "A `429` response is rejected before the requested operation
+# begins and may be retried after its `Retry-After` delay." So a 429 is no
+# measured request: its client waits as asked and asks for the same turn
+# again, and the report counts the refusal apart, by its error code
+# (docs/capacity.md, criterion 2).
+RETRY_SAFE_STATUS = 429
 # Every client must complete one successful measured request for each this
 # many seconds of the run (26 over the 60 minutes). It is the default request
 # timeout, the 120-second turn deadline and a margin, so a client that was
@@ -121,13 +127,14 @@ class RunStatistics:
                 "continuity_failures": 0,
                 "isolation_violations": 0,
                 "incomplete_telemetry": 0,
+                "refusals": Counter(),
             }
         # One account for each load client, in client order. A client is
         # known by its marker, and is not alive at the deadline until it says
         # so itself (finish).
         self._clients = {
             marker: {"client": index, "profile": client_profile(index),
-                     "requests": 0, "successes": 0,
+                     "requests": 0, "successes": 0, "refusals": 0,
                      "alive_at_deadline": False, "stopped_by": None}
             for index, marker in enumerate(markers)}
         self.seed_failures = 0
@@ -136,6 +143,13 @@ class RunStatistics:
         with self._lock:
             if not success:
                 self.seed_failures += 1
+
+    def refuse(self, profile, result, marker):
+        """A 429, setup turns' included: counted by its error code, and in no
+        request, latency, telemetry or continuity figure (RETRY_SAFE_STATUS)."""
+        with self._lock:
+            self.profiles[profile]["refusals"][result["failure_class"]] += 1
+            self._clients[marker]["refusals"] += 1
 
     def record(self, profile, result, marker, *, continuity=False):
         with self._lock:
@@ -202,6 +216,7 @@ class RunStatistics:
                     "continuity_failures": stats["continuity_failures"],
                     "isolation_violations": stats["isolation_violations"],
                     "incomplete_telemetry": stats["incomplete_telemetry"],
+                    "refusals": dict(sorted(stats["refusals"].items())),
                 }
             return output, self.seed_failures
 
@@ -414,7 +429,18 @@ def _request(origin, path, token, timeout, *, payload=None):
         "retries": counts["retries"],
         "reply": reply if isinstance(reply, str) else "",
         "body": decoded,
+        "retry_after": response_headers.get("Retry-After"),
     }
+
+
+def _back_off(result, deadline):
+    """Wait as a refusal's Retry-After asks (1 s when it names no number of
+    seconds), never past the deadline."""
+    try:
+        wait = float(result.get("retry_after"))
+    except (TypeError, ValueError):
+        wait = 1.0
+    time.sleep(max(0.0, min(wait, deadline - time.monotonic())))
 
 
 def _metrics(origin, token, timeout):
@@ -468,10 +494,19 @@ def _worker(index, profile, token, marker, origin, args, stats, ready, start, sh
     session = f"readiness-{profile.replace('_', '-')}"
     try:
         try:
-            seed = _turn(
-                origin, token, args.request_timeout, session,
-                f"Remember this readiness marker for later: {marker}. "
-                "Reply with READY and do not use a tool.")
+            # A refused setup turn is asked again until the client's own
+            # request timeout; one still refused then is a setup failure.
+            setup_deadline = time.monotonic() + args.request_timeout
+            while True:
+                seed = _turn(
+                    origin, token, args.request_timeout, session,
+                    f"Remember this readiness marker for later: {marker}. "
+                    "Reply with READY and do not use a tool.")
+                if (seed["status"] != RETRY_SAFE_STATUS
+                        or time.monotonic() >= setup_deadline):
+                    break
+                stats.refuse(profile, seed, marker)
+                _back_off(seed, setup_deadline)
             stats.seed(seed["status"] == 200 and seed["failure_class"] == "none"
                        and seed["tool_calls"] == 0)
         finally:
@@ -500,6 +535,12 @@ def _worker(index, profile, token, marker, origin, args, stats, ready, start, sh
                     message = (
                         "Use list_dir exactly once with path '.', then reply with exactly TOOL_OK.")
             result = _turn(origin, token, args.request_timeout, session, message)
+            if result["status"] == RETRY_SAFE_STATUS:
+                # Refused before the turn began: counted apart, then the same
+                # turn asked again, so a refusal skips no continuity check.
+                stats.refuse(profile, result, marker)
+                _back_off(result, shared["deadline"])
+                continue
             stats.record(profile, result, marker, continuity=continuity)
             call_number += 1
     except BaseException as error:
