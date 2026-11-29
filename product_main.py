@@ -64,6 +64,7 @@ from product_service import (
     SessionOperationLocks,
     DurableQuotaStore,
     TenantSecrets,
+    TurnAdmission,
     drain_service,
     serve_product,
     unmigrated_schedule_store,
@@ -208,6 +209,12 @@ def run():
     if turn_lease <= turn_deadline:
         raise ConfigError(
             "PI_TURN_LEASE_SECONDS must be greater than PI_TURN_DEADLINE_SECONDS")
+    # Turn admission (docs/capacity.md, "Turn admission"): how many model
+    # calls the provider truly serves at once, and how many more turns may be
+    # in flight to cover their time away from it. A turn past both is refused
+    # with 429 before it begins.
+    provider_slots = _positive_env_int("PI_PROVIDER_SLOTS", 1)
+    extra_in_flight = _positive_env_int("PI_EXTRA_IN_FLIGHT_TURNS", 2)
     max_history_bytes = _positive_env_int("PI_MAX_HISTORY_BYTES", MAX_HISTORY_BYTES)
     max_tool_result_bytes = _positive_env_int(
         "PI_MAX_TOOL_RESULT_BYTES", MAX_TOOL_RESULT_BYTES)
@@ -301,6 +308,8 @@ def run():
         "max_schedules_per_tenant": max_schedules,
         "max_schedule_bytes_per_tenant": max_schedule_bytes,
         "max_export_bytes": max_export_bytes,
+        "provider_slots": provider_slots,
+        "extra_in_flight_turns": extra_in_flight,
     }
     tls = _server_tls_context()
     validate_transport(host, tls)
@@ -423,6 +432,11 @@ def run():
             # One count of work in flight for the listener's requests and the
             # scheduler's turns: draining refuses both and waits for both.
             work = InFlightWork()
+            # And one admission for both: chat and scheduled turns share the
+            # provider's capacity, fairly by tenant and then by session.
+            admission = TurnAdmission(
+                provider_slots=provider_slots, extra_in_flight=extra_in_flight,
+                deadline_s=turn_deadline)
             scheduler = ProductScheduler(
                 schedule_store, agent, auth, session_locks=session_locks,
                 quota_store=quota_store, lease_s=turn_lease,
@@ -431,7 +445,8 @@ def run():
                 # A scheduled turn's record that could not be written is
                 # counted where a chat turn's is, and fails readiness.
                 audit_monitor=audit_monitor,
-                tenant_secrets=tenant_secrets, max_tokens_per_turn=max_turn_tokens)
+                tenant_secrets=tenant_secrets, max_tokens_per_turn=max_turn_tokens,
+                admission=admission)
             service = ProductService(
                 agent, auth, version=_version(),
                 schedule_store=schedule_store,
@@ -448,6 +463,7 @@ def run():
                 scheduler=scheduler,
                 work=work,
                 tenant_secrets=tenant_secrets, max_tokens_per_turn=max_turn_tokens,
+                admission=admission,
             )
             server = serve_product(service, host=host, port=port,
                                    ssl_context=tls, socket_timeout_s=socket_timeout,

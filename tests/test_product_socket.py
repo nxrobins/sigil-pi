@@ -11,6 +11,7 @@ planned next (S1 to S3 of the remediation graph) are measured against them.
 import hashlib
 import inspect
 import json
+import random
 import ssl
 import time
 
@@ -30,6 +31,7 @@ from product_service import (
     ProductScheduleStore,
     ProductService,
     SessionOperationLocks,
+    TurnAdmission,
     _internal_session,
     tls_context,
 )
@@ -188,6 +190,40 @@ def test_post_chat_round_trips_through_the_socket(product_server, transport):
                             "hello over the wire", {"read_file"})]
     assert [(r["route"], r["status"]) for r in records
             if r.get("event") == "http_request"] == [("/v1/chat", 200)]
+
+
+def test_a_turn_without_capacity_is_refused_with_retry_after_over_the_socket(
+        product_server, transport):
+    """TurnAdmission's refusal as a client sees it: 429 capacity_exhausted
+    with a Retry-After of whole seconds, before the agent is asked; and
+    retry-safe, as docs/api.md says a 429 is: once a slot frees, the same
+    request is served."""
+    admission = TurnAdmission(rng=random.Random(9))
+    held = [admission.try_enter(f"other-tenant-{i}", "s")[0] for i in range(3)]
+    agent = EchoAgent()
+    server = product_server(_service(agent, admission=admission), tls=transport == "tls")
+    body = json.dumps({"session": "project", "message": "hello"}).encode()
+
+    reply = server.request("POST", "/v1/chat", headers=_headers(CHAT_TOKEN), body=body)
+
+    assert reply.status == 429, reply
+    assert reply.json() == {
+        "error": {"code": "capacity_exhausted",
+                  "message": "service at capacity; retry after the Retry-After delay"},
+        "request_id": REQUEST_ID,
+    }
+    retry_after = reply.headers["Retry-After"]
+    assert retry_after.isdigit() and 1 <= int(retry_after) <= 120, retry_after
+    assert reply.headers.get_content_type() == "application/json"
+    assert reply.headers["X-Request-ID"] == REQUEST_ID
+    assert reply.headers["Cache-Control"] == "no-store"
+    assert agent.calls == []
+
+    for ticket in held:
+        ticket.leave()
+    again = server.request("POST", "/v1/chat", headers=_headers(CHAT_TOKEN), body=body)
+    assert again.status == 200, again
+    assert again.json()["reply"] == "hello"
 
 
 def test_unauthenticated_post_is_refused_over_the_socket(product_server, transport):
