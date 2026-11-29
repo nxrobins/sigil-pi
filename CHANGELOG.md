@@ -5,6 +5,22 @@ Changelog; version numbers follow Semantic Versioning once a non-development rel
 
 ## [Unreleased]
 
+### Changed
+
+- The load harness scores a `429` as the API defines it: rejected before the requested
+  operation begins, and retryable after its `Retry-After` (`docs/api.md`). It counted every
+  429 as a failed request, and did not retry it: one refused turn counted against the 0.5%
+  error-rate criterion, a refused continuity check was a continuity failure, and a refusal
+  without telemetry was incomplete telemetry, so a service that refused the turns it could
+  not take on time failed for refusing them. A refused turn is now asked again, the same
+  turn, after its `Retry-After` and never past the run's deadline; a refused setup turn is
+  asked again until the client's request timeout. The report counts refusals by error code
+  for each profile and each client, apart from the request, latency, telemetry and
+  continuity figures (criterion 2 of `docs/capacity.md`). The per-client floor of
+  successful requests is unchanged, so refusing turns cannot stand in for serving them. The
+  recorded v0.5.0 measurement was taken with the earlier harness, which its fixture pins:
+  it re-verifies from a checkout of `c8d0a41` (`qualification/load-v0.5.0/README.md`).
+
 ## [0.5.0] - 2026-11-18
 
 Internal-alpha prerelease, not production-ready. Upgrades from earlier prereleases require

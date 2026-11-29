@@ -3,6 +3,7 @@
 import io
 import json
 import stat
+import threading
 import time
 import urllib.error
 from types import SimpleNamespace
@@ -437,3 +438,111 @@ def test_main_rejects_nonpositive_and_nonloopback_plaintext(tmp_path):
             "--target", "http://example.com", "--credentials", "unused",
             "--output", str(tmp_path / "out"),
         ])
+
+
+# ── a 429 is a refusal, not a measured request (docs/api.md, docs/capacity.md 2) ──
+
+_MARKER = "SIGILLOAD_mine"
+
+
+class _TurnReply:
+    status = 200
+
+    def __init__(self, text):
+        self.headers = {"Server-Timing": "queue;dur=3", "X-Sigil-Tool-Calls": "0",
+                        "X-Sigil-Retries": "0"}
+        self._body = json.dumps({"reply": text}).encode()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    def read(self):
+        return self._body
+
+
+def _http_error(status, code, retry_after=None):
+    headers = {} if retry_after is None else {"Retry-After": retry_after}
+    return urllib.error.HTTPError(
+        "http://127.0.0.1:1/v1/chat", status, code, headers,
+        io.BytesIO(json.dumps({"error": {"code": code}}).encode()))
+
+
+def _refusal(code):
+    return _http_error(429, code, retry_after="0")
+
+
+def _run_client(monkeypatch, answers, profile="single_step"):
+    """One load client through the real _request, _turn and _worker, answered
+    in order (its setup turn first). The run ends with the last answer."""
+    stats = load_test.RunStatistics([_MARKER])
+    shared = {"ready": 0, "deadline": float("inf")}
+    asked = []
+
+    def open_request(request, **_):
+        asked.append(json.loads(request.data)["message"])
+        answer = answers.pop(0)
+        if not answers:
+            shared["deadline"] = float("-inf")
+        if isinstance(answer, Exception):
+            raise answer
+        return _TurnReply(answer)
+
+    _answer_with(monkeypatch, open_request)
+    start = threading.Event()
+    start.set()
+    load_test._worker(0, profile, "token", _MARKER, "http://127.0.0.1:1",
+                      SimpleNamespace(request_timeout=5, continuity_every=10),
+                      stats, threading.Condition(), start, shared)
+    report, seed_failures = stats.report()
+    [client] = stats.clients()
+    return report[profile], seed_failures, client, asked
+
+
+def test_a_refused_turn_is_counted_apart_and_the_same_turn_asked_again(monkeypatch):
+    single, seed_failures, client, asked = _run_client(
+        monkeypatch, ["READY", _refusal("capacity_exhausted"), _MARKER])
+    assert seed_failures == 0
+    assert asked[1] == asked[2]  # the continuity turn, asked again after its refusal
+    assert single["requests"] == 1 and single["successes"] == 1
+    assert single["statuses"] == {"200": 1} and single["failure_classes"] == {}
+    assert single["continuity_checks"] == 1 and single["continuity_failures"] == 0
+    assert single["incomplete_telemetry"] == 0
+    assert single["latency"]["samples"] == single["queue_wait"]["samples"] == 1
+    assert single["refusals"] == {"capacity_exhausted": 1}
+    assert (client["requests"], client["successes"], client["refusals"]) == (1, 1, 1)
+    assert client["alive_at_deadline"] is True
+
+
+def test_only_429s_are_set_apart_and_other_failures_still_count(monkeypatch):
+    single, _, client, _ = _run_client(monkeypatch, [
+        "READY", _refusal("rate_limited"), _refusal("capacity_exhausted"),
+        _http_error(503, "not_ready"),  # the continuity turn fails: a measured failure
+        "SINGLE_OK",                    # and the next turn succeeds
+    ])
+    assert single["requests"] == 2 and single["successes"] == 1
+    assert single["statuses"] == {"200": 1, "503": 1}
+    assert single["failure_classes"] == {"not_ready": 1}
+    assert single["continuity_checks"] == 1 and single["continuity_failures"] == 1
+    assert single["refusals"] == {"capacity_exhausted": 1, "rate_limited": 1}
+    assert (client["requests"], client["successes"], client["refusals"]) == (2, 1, 2)
+
+
+def test_a_refused_setup_turn_is_asked_again_and_is_not_a_setup_failure(monkeypatch):
+    single, seed_failures, _, asked = _run_client(
+        monkeypatch, [_refusal("capacity_exhausted"), "READY", _MARKER])
+    assert seed_failures == 0 and asked[0] == asked[1]
+    assert single["requests"] == 1 and single["successes"] == 1
+    assert single["refusals"] == {"capacity_exhausted": 1}  # every 429 is accounted for
+
+
+def test_a_refusal_is_retried_after_its_retry_after_but_never_past_the_deadline(monkeypatch):
+    slept = []
+    monkeypatch.setattr(load_test.time, "sleep", slept.append)
+    monkeypatch.setattr(load_test.time, "monotonic", lambda: 100.0)
+    for retry_after, deadline in (("7", 1000.0), ("7", 102.0), (None, 1000.0),
+                                  ("soon", 1000.0), ("-3", 1000.0), ("9", 50.0)):
+        load_test._back_off({"retry_after": retry_after}, deadline)
+    assert slept == [7.0, 2.0, 1.0, 1.0, 0.0, 0.0]
