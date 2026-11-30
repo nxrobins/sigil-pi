@@ -26,6 +26,7 @@ import ipaddress
 import json
 import math
 import os
+import random
 import re
 import resource
 import select
@@ -560,6 +561,308 @@ class TenantConcurrency:
             raise ProductError(429, "tenant_busy", "tenant concurrency limit reached",
                                retry_after=1)
         return semaphore
+
+
+class _AdmissionShare:
+    """What TurnAdmission keeps for one tenant, or one tenant's session: the
+    turns admitted to it, how many of them are in flight, when it last asked
+    or finished, and when it was due to ask again."""
+
+    __slots__ = ("served", "active", "seen", "due")
+
+    def __init__(self, now):
+        self.served, self.active, self.seen, self.due = 0, 0, now, -math.inf
+
+    def present(self, now, grace):
+        """In flight, or not yet overdue: told to come back, or just finished
+        a turn (a client asks again the moment one ends)."""
+        return self.active > 0 or now <= self.due + grace
+
+
+class _AdmittedTurn:
+    """One turn TurnAdmission admitted. ``leave()`` once it has run, however
+    it ended; ``cancel()`` if it never began. Whichever is called first
+    counts, and the other, or a repeat, does nothing.
+
+    A turn path calls ``begin()`` when the agent is asked, which is when the
+    turn starts to take its time: what it waited before that, for its own
+    session, is no capacity's. ``close()`` then leaves a turn that began and
+    cancels one that did not."""
+
+    __slots__ = ("_admission", "key", "started", "_began", "_done")
+
+    def __init__(self, admission, key, started):
+        self._admission, self.key, self.started = admission, key, started
+        self._began = self._done = False
+
+    def begin(self):
+        self._began = True
+        self.started = self._admission._clock()
+
+    def close(self):
+        self._admission._finish(self, ran=self._began)
+
+    def leave(self):
+        self._admission._finish(self, ran=True)
+
+    def cancel(self):
+        self._admission._finish(self, ran=False)
+
+
+class _UnlimitedTurn:
+    """The ticket of a host without admission: there is nothing to give back."""
+
+    def begin(self):
+        pass
+
+    def close(self):
+        pass
+
+    def cancel(self):
+        pass
+
+
+class _AdmitEveryTurn:
+    """The admission of a host that has none, an embedding or test host:
+    every turn may begin. Product startup always gives a TurnAdmission."""
+
+    @staticmethod
+    def try_enter(tenant, session):
+        return _UnlimitedTurn(), 0
+
+
+ADMIT_EVERY_TURN = _AdmitEveryTurn()
+
+
+class TurnAdmission:
+    """Fair admission of turns to a model provider that serves few at once.
+
+    v0.5.0 began every turn it was asked for, and behind a provider that
+    serves one model call at a time fifty clients' turns queued until the
+    deadline (docs/evidence/load-measurement-0.5.0.md). This refuses a turn
+    before it begins when one more would only queue: the API's retry-safe
+    ``429 capacity_exhausted``, with a Retry-After saying when trying again is
+    likely to succeed (docs/capacity.md, "Turn admission").
+
+    Capacity. At most ``provider_slots + extra_in_flight`` turns are in
+    flight: one per turn the provider truly serves at once (1 for local
+    Inkling, whatever Ollama is set to), and a few more to cover the time each
+    turn spends away from it compiling and running tools. Below that, a turn
+    nobody is owed is always admitted: what bounds a turn's latency is the cap,
+    which bounds the turns queued ahead of it, and the hard turn deadline.
+    There is no latency guard. The prototype's refused a turn when one more
+    was expected, by Little's law on the average turn time, to take longer
+    than 15 s; that time grew with session history, not queueing, and the
+    guard then held one turn in flight while the provider idled half the time
+    (docs/capacity.md, "Turn admission"). A guard needs the provider's own
+    per-call time, which the host does not see while the model call is made
+    inside the forge.
+
+    Fairness, tenant first and then session within the tenant. A key refused
+    for want of a slot is in line until it is due back. No turn is admitted to
+    a tenant ahead of a tenant in line, nor to a session ahead of one of its
+    tenant's sessions that waits, for a slot or for its tenant's next turn. A
+    session ahead of its siblings is not in line: it is told the turns it
+    owes, at the time a turn takes to leave, capped at the turn deadline, as
+    is a session whose tenant is ahead. A key in line is told a random whole
+    number of seconds up to twice the time it can expect to wait, spread over
+    the line so that the line as a whole returns about LINE_RETURNS_PER_SLOT
+    times for each slot that frees: the tenant's request rate limit counts
+    every request, refusals included. A key not back within RETURN_GRACE_S of
+    its due time stops holding others back.
+
+    Where a key starts. Fairness is owed only while turns are contended: when
+    a key is refused for want of a slot and no key refused before is still due
+    back, every key starts level, counting only the turns it has in flight, so turns taken
+    while nobody waited are never held against anyone. While contention lasts,
+    a key that was away (nothing in flight and not back within the grace of
+    when it was due, or of when its last turn ended) starts level with the
+    lowest count in line, owed nothing for the time it was gone. A key still
+    present keeps its count: a client whose only turn was in flight while
+    others were admitted is owed those turns, not forgiven them. A key not
+    heard from for longer than the longest wait it could be told, plus the
+    grace, is forgotten.
+    """
+
+    # The line as a whole is told to return about this many times for each
+    # slot that frees: enough that a freed slot rarely waits for a key to
+    # come back, few enough that a tenant's waiting clients stay well under
+    # its request rate limit. Modelled on the 50-client hour (docs/capacity.md).
+    LINE_RETURNS_PER_SLOT = 8
+    # A key that has not come back this long after it was due is presumed gone.
+    RETURN_GRACE_S = 5.0
+    # The fewest keys kept before what is kept is pruned of forgotten ones.
+    PRUNE_FLOOR = 64
+
+    def __init__(self, *, provider_slots=1, extra_in_flight=2, deadline_s=120,
+                 initial_turn_s=3.0, clock=None, rng=None):
+        for name, value in (("provider_slots", provider_slots),
+                            ("extra_in_flight", extra_in_flight)):
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise ConfigError(f"turn admission {name} must be a positive integer")
+        if (isinstance(deadline_s, bool) or not isinstance(deadline_s, (int, float))
+                or deadline_s <= 0):
+            raise ConfigError("turn admission deadline_s must be positive")
+        self.provider_slots = provider_slots
+        self.extra_in_flight = extra_in_flight
+        self.deadline_s = deadline_s
+        self._clock = clock or time.monotonic
+        # Jitter only: keys refused together do not all come back together.
+        self._rng = rng or random.Random()
+        self._lock = threading.Lock()
+        self._in_flight = 0
+        # The average admitted turn, queueing included: by Little's law a turn
+        # leaves about every turn_seconds / L, which is what Retry-After uses.
+        self._turn_seconds = float(initial_turn_s)
+        # (tenant, session) -> (when it is due back, whether it waits for a
+        # slot: if not, it waits only for its tenant's next turn)
+        self._line = {}
+        self._tenants = {}           # tenant -> _AdmissionShare
+        self._sessions = {}          # (tenant, session) -> _AdmissionShare
+        self._floor = 0              # where a tenant that was away starts
+        self._session_floors = {}    # tenant -> where its sessions that were away start
+        # Until when some refused key may still come back: turns are
+        # contended, and the counts mean something, until then.
+        self._contended_until = -math.inf
+        self._forget_after = deadline_s + self.RETURN_GRACE_S
+        self._prune_at = self.PRUNE_FLOOR
+
+    @staticmethod
+    def _share(shares, key, now):
+        share = shares.get(key)
+        if share is None:
+            share = shares[key] = _AdmissionShare(now)
+        share.seen = now
+        return share
+
+    def try_enter(self, tenant, session):
+        """``(ticket, 0)`` when the turn may begin now, or ``(None, seconds)``
+        when it should be asked for again after that many whole seconds."""
+        key = (tenant, session)
+        with self._lock:
+            now = self._clock()
+            grace = self.RETURN_GRACE_S
+            for waiting, (due, _) in list(self._line.items()):
+                if now > due + grace:
+                    del self._line[waiting]
+            own = self._share(self._tenants, tenant, now)
+            mine = self._share(self._sessions, key, now)
+            # Tenants in line for a slot, and this tenant's other sessions
+            # that wait, for a slot or for their tenant's next turn.
+            tenants_waiting, siblings_waiting = {}, []
+            for (waiting_tenant, waiting_session), (_, for_slot) in self._line.items():
+                if waiting_tenant != tenant:
+                    if for_slot:
+                        tenants_waiting[waiting_tenant] = self._tenants[waiting_tenant].served
+                elif waiting_session != session:
+                    siblings_waiting.append(
+                        self._sessions[(tenant, waiting_session)].served)
+            if tenants_waiting:
+                self._floor = max(self._floor, min(tenants_waiting.values()))
+            floor = self._session_floors[tenant] = max(
+                self._session_floors.get(tenant, 0), min(siblings_waiting, default=0))
+            if not own.present(now, grace):
+                own.served = max(own.served, self._floor)
+            if not mine.present(now, grace):
+                mine.served = max(mine.served, floor)
+            owed_tenant = sum(max(0, own.served - turns) for turns in tenants_waiting.values())
+            owed_session = sum(max(0, mine.served - turns) for turns in siblings_waiting)
+            in_flight = self._in_flight
+            free = in_flight < self.provider_slots + self.extra_in_flight
+            if free and not owed_tenant and not owed_session:
+                for share in (own, mine):
+                    share.served += 1
+                    share.active += 1
+                self._line.pop(key, None)
+                self._in_flight += 1
+                self._prune(now)
+                return _AdmittedTurn(self, key, now), 0
+            # A turn leaves about every turn_seconds / L.
+            per_turn = self._turn_seconds / max(1, in_flight)
+            if owed_session:
+                # Each turn it owes its tenant's other sessions is one of the
+                # tenant's, and the tenant has one in each round of the
+                # tenants in line.
+                turns = owed_tenant + owed_session * (len(tenants_waiting) + 1)
+                retry_after = math.ceil(turns * per_turn)
+            elif owed_tenant:
+                retry_after = math.ceil(owed_tenant * per_turn)
+            else:
+                if now > self._contended_until:
+                    self._level()
+                in_line = sum(for_slot for _, for_slot in self._line.values())
+                if not self._line.get(key, (None, False))[1]:
+                    in_line += 1            # this key joins the line
+                expected = per_turn * max(1.0, in_line / self.LINE_RETURNS_PER_SLOT)
+                retry_after = self._rng.randint(1, 2 * max(1, math.ceil(expected)))
+            retry_after = max(1, min(int(self.deadline_s), retry_after))
+            if owed_session:
+                # Not in line: it would hold back the sessions it is ahead of.
+                self._line.pop(key, None)
+            else:
+                # A session whose tenant is ahead still waits for its
+                # tenant's next turn, ahead of its siblings that are ahead of
+                # it, but holds back no other tenant.
+                self._line[key] = (now + retry_after, not owed_tenant)
+            mine.due = now + retry_after
+            own.due = max(own.due, mine.due)
+            self._contended_until = max(self._contended_until, mine.due + grace)
+            self._prune(now)
+            return None, retry_after
+
+    def _level(self):
+        """Contention begins: no key refused before is still due back, so no
+        key owes another a turn. Each starts level, counting only the turns
+        it has in flight."""
+        for share in (*self._tenants.values(), *self._sessions.values()):
+            share.served = share.active
+        self._floor = 0
+        self._session_floors.clear()
+
+    def _prune(self, now):
+        """Once what is kept has doubled since it was last pruned, forget the
+        keys that are not present and have not been heard from for longer
+        than any wait they could have been told, plus the grace."""
+        if len(self._sessions) <= self._prune_at:
+            return
+        kept_tenants = set()
+        for key, share in list(self._sessions.items()):
+            if (share.present(now, self.RETURN_GRACE_S)
+                    or now - share.seen <= self._forget_after):
+                kept_tenants.add(key[0])
+            else:
+                del self._sessions[key]
+        for tenant in list(self._tenants):
+            if tenant not in kept_tenants:
+                del self._tenants[tenant]
+                self._session_floors.pop(tenant, None)
+        self._prune_at = max(self.PRUNE_FLOOR, 2 * len(self._sessions))
+
+    def _finish(self, ticket, *, ran):
+        with self._lock:
+            if ticket._done:
+                return
+            ticket._done = True
+            now = self._clock()
+            self._in_flight -= 1
+            for share in (self._tenants[ticket.key[0]], self._sessions[ticket.key]):
+                share.active -= 1
+                share.seen = now
+                share.due = max(share.due, now)
+                if not ran:
+                    # Never began: not a turn this key was given, and not a
+                    # 0-second turn for the average to learn.
+                    share.served -= 1
+            if ran:
+                took = min(now - ticket.started, self.deadline_s)
+                self._turn_seconds = 0.8 * self._turn_seconds + 0.2 * took
+
+    def snapshot(self):
+        with self._lock:
+            return {"in_flight": self._in_flight, "turn_seconds": self._turn_seconds,
+                    "line": sum(for_slot for _, for_slot in self._line.values()),
+                    "waiting": len(self._line), "tenants": len(self._tenants),
+                    "sessions": len(self._sessions)}
 
 
 class _DurableTurnLease:
@@ -2434,10 +2737,14 @@ class ProductScheduler:
                  quota_store=None, data_manager=None, turn_deadline_s=120,
                  log_sink=None, work=None, workers=SCHEDULER_WORKERS,
                  turns_per_tenant=SCHEDULED_TURNS_PER_TENANT, audit_monitor=None,
-                 tenant_secrets=None, max_tokens_per_turn=None):
+                 tenant_secrets=None, max_tokens_per_turn=None, admission=None):
         self.store = store
         self.agent = agent
         self.auth = auth
+        # The service's TurnAdmission, when product startup shares it: a
+        # scheduled turn the provider has no room for is held back, as a
+        # chat turn is refused. Without one every turn may begin.
+        self.admission = admission if admission is not None else ADMIT_EVERY_TURN
         # Each tenant's tool credentials (TenantSecrets), shared with the
         # service: a scheduled turn's grants come from its creator's policy
         # as it stands when the turn runs, as its tools do (audit F-09).
@@ -2497,6 +2804,9 @@ class ProductScheduler:
         self._unreported = []
         self._served = {}
         self._dispatches = 0
+        # Entries admission held back, and until when (this scheduler's
+        # clock) they are not looked at: their Retry-After. Under _guard.
+        self._deferred = {}
         self._stop = threading.Event()
         self._thread = None
         self._liveness = threading.Lock()
@@ -2633,9 +2943,15 @@ class ProductScheduler:
         floor = self.store.min_every_ms
         now = self.clock.time()
         listing = self.store.entries()
+        with self._guard:
+            # Held back by admission and not yet asked back: not due to this
+            # look, so no tick waits for it.
+            self._deferred = {key: until for key, until in self._deferred.items()
+                              if until > now}
+            deferred = set(self._deferred)
         due = []
         for index, (key, entry) in enumerate(listing):
-            if key in tick.refused:
+            if key in tick.refused or key in deferred:
                 continue
             try:
                 # Not due, or claimed and its lease still runs: a claim would
@@ -2785,11 +3101,30 @@ class ProductScheduler:
                     if grants is None:
                         status = "policy_invalid"
                         return
-                    turn_lease = (self.quota_store.acquire_turn(
-                                      principal.tenant_id,
-                                      session_id=entry["internal_session"],
-                                      incremental_tokens=self.max_tokens_per_turn is not None)
-                                  if self.quota_store is not None else None)
+                    # Admitted as a chat turn is, before anything is reserved
+                    # for it, so that scheduled and interactive turns share
+                    # the provider fairly.
+                    ticket, retry_after = self.admission.try_enter(
+                        principal.tenant_id, entry["internal_session"])
+                    if ticket is None:
+                        # No capacity: the turn does not begin. Its claim is
+                        # given back, and the entry is not looked at again
+                        # until the Retry-After a client would have been told;
+                        # looked at whenever a turn ended, it was claimed and
+                        # given back again and again.
+                        with self._guard:
+                            self._deferred[key] = self.clock.time() + retry_after
+                        held_back = True
+                        return
+                    try:
+                        turn_lease = (self.quota_store.acquire_turn(
+                                          principal.tenant_id,
+                                          session_id=entry["internal_session"],
+                                          incremental_tokens=self.max_tokens_per_turn is not None)
+                                      if self.quota_store is not None else None)
+                    except BaseException:
+                        ticket.cancel()
+                        raise
                     usage = None
                     footprint = None
                     # Whether the agent was asked for this turn. A turn that
@@ -2807,6 +3142,7 @@ class ProductScheduler:
                         if self.max_tokens_per_turn is not None:
                             grants["token_budget"] = turn_lease.token_budget(self.max_tokens_per_turn)
                         asked = True
+                        ticket.begin()
                         try:
                             _, usage = self.agent.turn_with_usage(
                                 entry["internal_session"], entry["message"],
@@ -2818,6 +3154,10 @@ class ProductScheduler:
                                 footprint = self.data_manager.footprint(
                                     entry["internal_session"])
                     finally:
+                        # Left if the agent was asked, given back uncharged if
+                        # not; first, so that a quota store that fails below
+                        # cannot keep the admission.
+                        ticket.close()
                         if turn_lease is not None:
                             telemetry = (self.agent.turn_telemetry() if asked
                                          and hasattr(self.agent, "turn_telemetry") else {})
@@ -3607,7 +3947,8 @@ class ProductService:
                  audit_monitor=None, retention_monitor=None,
                  turn_deadline_s=120, resource_root=None,
                  compiler_pids=None, effective_settings=None, scheduler=None,
-                 work=None, tenant_secrets=None, max_tokens_per_turn=None):
+                 work=None, tenant_secrets=None, max_tokens_per_turn=None,
+                 admission=None):
         self.agent = agent
         self.auth = auth
         self.version = version
@@ -3660,6 +4001,10 @@ class ProductService:
         # What a drain waits for. Product startup hands the same object to
         # the scheduler, so that both refuse and count work in one place.
         self.work = work if work is not None else InFlightWork()
+        # Which turns may begin (TurnAdmission). Product startup hands the
+        # same one to the scheduler, so both paths share the provider's
+        # capacity fairly; a host that gives none begins every turn.
+        self.admission = admission if admission is not None else ADMIT_EVERY_TURN
         memory = getattr(agent, "memory", None)
         if memory is not None and getattr(memory, "scope", None) != "session":
             raise ConfigError("product service requires session-scoped memory")
@@ -4004,11 +4349,25 @@ class ProductService:
                 allowed_tools = self._allowed_tools(principal)
                 grants = self._tool_grants(principal)
                 deadline = time.monotonic() + self.turn_deadline_s
-                turn_capacity = (self.quota_store.acquire_turn(
-                                     principal.tenant_id, session_id=internal_session,
-                        incremental_tokens=self.max_tokens_per_turn is not None)
-                                 if self.quota_store is not None
-                                 else self.concurrency.acquire(principal.tenant_id))
+                # Admitted before anything is reserved for it: a turn the
+                # service has no capacity for is refused before it begins,
+                # which is what makes the 429 retry-safe (docs/api.md).
+                ticket, retry_after = self.admission.try_enter(
+                    principal.tenant_id, internal_session)
+                if ticket is None:
+                    raise ProductError(
+                        429, "capacity_exhausted",
+                        "service at capacity; retry after the Retry-After delay",
+                        retry_after=retry_after)
+                try:
+                    turn_capacity = (self.quota_store.acquire_turn(
+                                         principal.tenant_id, session_id=internal_session,
+                            incremental_tokens=self.max_tokens_per_turn is not None)
+                                     if self.quota_store is not None
+                                     else self.concurrency.acquire(principal.tenant_id))
+                except BaseException:
+                    ticket.cancel()
+                    raise
                 usage = None
                 # Whether the agent was asked for this turn. A request whose
                 # deadline passes while it waits for its session never is,
@@ -4018,8 +4377,10 @@ class ProductService:
                 # tokens a second time.
                 asked = False
                 # Takes this turn out of the drain's count of work in flight,
-                # once it has entered it.
+                # once it has entered it, and out of admission's: left if the
+                # agent was asked, given back uncharged if it never was.
                 in_flight = ExitStack()
+                in_flight.callback(ticket.close)
                 try:
                     self._turn_enter()
                     in_flight.callback(self._turn_leave)
@@ -4035,6 +4396,7 @@ class ProductService:
                             if self.max_tokens_per_turn is not None:
                                 grants["token_budget"] = turn_capacity.token_budget(self.max_tokens_per_turn)
                             asked = True
+                            ticket.begin()
                             try:
                                 reply, usage = self.agent.turn_with_usage(
                                     internal_session, message, allowed_tools=allowed_tools,

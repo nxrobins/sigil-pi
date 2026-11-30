@@ -5,6 +5,26 @@ Changelog; version numbers follow Semantic Versioning once a non-development rel
 
 ## [Unreleased]
 
+### Added
+
+- Fair turn admission. A turn the model provider has no room for is refused before it
+  begins: before the quota store reserves anything for it and before the model is asked. A
+  chat turn answers `429 capacity_exhausted` with a `Retry-After`; a scheduled turn is held
+  back, its schedule still due, until that Retry-After has passed. At most
+  `PI_PROVIDER_SLOTS` + `PI_EXTRA_IN_FLIGHT_TURNS` turns are in flight (default 1 + 2), both
+  reported in `effective_settings`. Turns are shared fairly by tenant, then by session within
+  the tenant. v0.5.0 began every turn it was asked for, and in the 50-client hour against
+  local Inkling every turn queued behind a provider that serves one call at a time until the
+  120 s deadline. This replaces the bench prototype that fixed that hour by monkeypatching,
+  and leaves out its latency guard. Fed by whole-turn time, that guard read turns that grew
+  costlier with session history as queueing, and held one turn in flight while the provider
+  idled half the time: throughput fell 3.4 times over the measured hour. It also settles what
+  a model of that hour found the prototype getting wrong. A tenant served alone for a while
+  was then refused until every newcomer had caught up. Its Retry-After brought a tenant's two
+  clients near the 60 requests per minute that refusals count against. It has not yet served
+  a real 50-client hour; `docs/capacity.md` ("Turn admission") gives the design, the modelled
+  figures and the measurement to make next.
+
 ## [0.5.0] - 2026-11-18
 
 Internal-alpha prerelease, not production-ready. Upgrades from earlier prereleases require

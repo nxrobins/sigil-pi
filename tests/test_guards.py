@@ -16,6 +16,8 @@ import textwrap
 import tomllib
 from pathlib import Path
 
+from hypothesis import given, settings, strategies as st
+
 PI_ROOT = Path(__file__).resolve().parent.parent
 TOOLS = PI_ROOT / "tools"
 sys.path.insert(0, str(PI_ROOT))
@@ -1067,6 +1069,24 @@ def test_ci_requires_complete_coverage_for_identified_security_boundaries():
         "product_service.py:InFlightWork.leave",
         "product_service.py:ProductService._turn_enter",
         "product_service.py:ProductService._turn_usage",
+        "product_service.py:_AdmissionShare.__init__",
+        "product_service.py:_AdmissionShare.present",
+        "product_service.py:_AdmittedTurn.__init__",
+        "product_service.py:_AdmittedTurn.begin",
+        "product_service.py:_AdmittedTurn.close",
+        "product_service.py:_AdmittedTurn.leave",
+        "product_service.py:_AdmittedTurn.cancel",
+        "product_service.py:_UnlimitedTurn.begin",
+        "product_service.py:_UnlimitedTurn.close",
+        "product_service.py:_UnlimitedTurn.cancel",
+        "product_service.py:_AdmitEveryTurn.try_enter",
+        "product_service.py:TurnAdmission.__init__",
+        "product_service.py:TurnAdmission._share",
+        "product_service.py:TurnAdmission.try_enter",
+        "product_service.py:TurnAdmission._level",
+        "product_service.py:TurnAdmission._prune",
+        "product_service.py:TurnAdmission._finish",
+        "product_service.py:TurnAdmission.snapshot",
         "product_service.py:TenantSecrets.from_directory",
         "product_service.py:TenantSecrets.missing",
         "product_service.py:TenantSecrets.for_principal",
@@ -1589,3 +1609,155 @@ def test_this_run_says_which_test_failed_at_the_moment_it_fails(request):
         "loads it with pytest_plugins, and `-p no:failed_now` on a command unloads it.")
     assert announcer.terminal is plugins.get_plugin("terminalreporter"), (
         "tests/failed_now.py is loaded but is not writing to this run's terminal reporter")
+
+
+# ── turn admission (docs/capacity.md, "Turn admission") ─────────────────
+
+
+def _turn_paths():
+    """Each product_service function that asks the agent for a turn, with
+    the line of each call to admission, the quota store, begin() and the
+    agent."""
+    tree = ast.parse((PI_ROOT / "product_service.py").read_text())
+    paths = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        calls = [call for call in ast.walk(node)
+                 if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)]
+        asks = [call.lineno for call in calls if call.func.attr == "turn_with_usage"]
+        if not asks:
+            continue
+        lines = {
+            "admits": [call.lineno for call in calls if call.func.attr == "try_enter"
+                       and ast.unparse(call.func.value).endswith("admission")],
+            "reserves": [call.lineno for call in calls
+                         if call.func.attr in ("acquire_turn", "acquire")],
+            "begins": [call.lineno for call in calls if call.func.attr == "begin"],
+            "asks": asks,
+        }
+        paths[node.name] = lines
+    return paths
+
+
+def test_every_product_turn_is_admitted_before_it_begins():
+    """THE BUG CLASS: a turn path that begins turns without admission. v0.5.0
+    began every turn it was asked for, and fifty clients' turns queued behind
+    a serial provider until the deadline; TurnAdmission bounds that only if
+    no turn starts without it. Each function that asks the agent for a turn
+    asks admission first, before the quota store reserves anything, so a
+    refusal is before the turn begins (the API's retry-safe 429), and marks
+    the turn begun before asking the agent, so the time it waited for its own
+    session is not taught to the average. A new turn path fails here until it
+    is admitted too."""
+    paths = _turn_paths()
+    assert set(paths) == {"dispatch", "_run_turn"}, (
+        f"the product asks the agent for turns in {sorted(paths)}: admit each new "
+        f"path through TurnAdmission and name it here")
+    for name, lines in paths.items():
+        assert lines["admits"], f"{name} asks the agent for a turn without admission"
+        admitted = min(lines["admits"])
+        assert all(admitted < line for line in lines["reserves"] + lines["asks"]), (
+            f"{name} reserves quota or asks the agent before admission: {lines}")
+        assert lines["begins"] and all(
+            min(lines["begins"]) < line for line in lines["asks"]), (
+            f"{name} asks the agent without marking its admitted turn begun: {lines}")
+
+
+_ADMISSION_KEYS = [(tenant, session) for tenant in "AB" for session in "xy"]
+
+
+@settings(max_examples=200, deadline=None)
+@given(history=st.lists(
+           st.tuples(st.sampled_from(_ADMISSION_KEYS), st.floats(0.0, 5.0)),
+           min_size=1, max_size=60),
+       asker=st.sampled_from(_ADMISSION_KEYS))
+def test_no_key_is_held_back_for_turns_it_took_while_nobody_waited(history, asker):
+    """THE BUG CLASS: fairness counts that carry turns taken without
+    contention into contention. The bench prototype started the line at its
+    lowest count, so a tenant served alone for a while was then refused until
+    every newcomer had caught up (modelled: two early clients, one success in
+    45 minutes). Porting it, the same appeared one level down: while a tenant
+    was alone its tool-using session finished half the turns of its other,
+    and when others arrived the faster session waited for the slower to take
+    every one of them. Whatever uncontended history came before, a key that
+    asks for a free slot once contention begins is not ahead of anyone."""
+    from product_service import TurnAdmission
+
+    now = [0.0]
+    admission = TurnAdmission(clock=lambda: now[0], rng=__import__("random").Random(1))
+    for key, took in history:                   # one turn at a time: nobody waits
+        ticket, _ = admission.try_enter(*key)
+        assert ticket is not None
+        now[0] += took
+        ticket.leave()
+    fillers = [admission.try_enter(f"filler{i}", "s")[0] for i in range(3)]
+    assert all(fillers)
+    waiter, _ = admission.try_enter("waiter", "s")   # refused: contention begins
+    assert waiter is None
+    fillers[0].leave()
+    ticket, retry_after = admission.try_enter(*asker)
+    assert ticket is not None, (
+        f"{asker} was told to wait {retry_after} s for turns it took while nobody waited")
+
+
+@settings(max_examples=200, deadline=None)
+@given(durations=st.lists(st.floats(0.0, 600.0), max_size=40),
+       busy=st.integers(0, 2))
+def test_a_free_slot_is_never_refused_while_nobody_waits(durations, busy):
+    """THE BUG CLASS: an admission guard that is not work-conserving. The
+    prototype refused a turn when one more was expected to exceed 15 s, by
+    Little's law on the average turn time. That time grew with session
+    history, not queueing, and the guard then held one turn in flight while
+    every client waited and the provider idled about half the time (the
+    measured hour, minutes 30 to 60). Whatever turns took before, a turn
+    asked for while fewer than the cap are in flight and nobody is owed one
+    is admitted: what holds turns back is the cap, and the turn deadline."""
+    from product_service import TurnAdmission
+
+    now = [0.0]
+    admission = TurnAdmission(clock=lambda: now[0], rng=__import__("random").Random(2))
+    for index, took in enumerate(durations):    # one turn at a time: nobody waits
+        ticket, _ = admission.try_enter(f"history{index % 5}", "s")
+        assert ticket is not None
+        now[0] += took
+        ticket.leave()
+    for index in range(busy + 1):               # 0 to 2 in flight, of a cap of 3
+        ticket, retry_after = admission.try_enter(f"asker{index}", "s")
+        assert ticket is not None, (
+            f"refused for {retry_after} s with {index} of 3 turns in flight and nobody "
+            f"waiting, after turns of {durations[-3:]} s")
+
+
+def _connections_left_to_with_blocks(text):
+    """The line of each `with sqlite3.connect(...)` in `text`."""
+    found = []
+    for node in ast.walk(ast.parse(text)):
+        if isinstance(node, (ast.With, ast.AsyncWith)):
+            for item in node.items:
+                call = item.context_expr
+                if (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+                        and call.func.attr == "connect"
+                        and isinstance(call.func.value, ast.Name)
+                        and call.func.value.id == "sqlite3"):
+                    found.append(node.lineno)
+    return found
+
+
+def test_no_sqlite_connection_is_left_open_by_its_with_block():
+    """THE BUG CLASS: `with sqlite3.connect(...) as db:` reads as if it closed
+    the connection, but a connection's with block only commits or rolls back.
+    Each one stayed open until a full garbage collection, which a connection's
+    own statement cache makes it wait for. scripts/verify_recovery_state.py
+    read the schedule ledger that way, 26 times a failure drill, and under
+    coverage the suite ran out of select()'s 1,024 descriptors. Close it with
+    contextlib.closing, keeping the transaction: `with closing(...) as db, db:`."""
+    sources = [*PI_ROOT.glob("*.py"), *(PI_ROOT / "tests").glob("*.py"),
+               *(PI_ROOT / "scripts").glob("*.py")]
+    found = [f"{path.relative_to(PI_ROOT).as_posix()}:{line}" for path in sorted(sources)
+             for line in _connections_left_to_with_blocks(path.read_text())]
+    assert not found, f"connections left open by their with block: {found}"
+    assert _connections_left_to_with_blocks(
+        "import sqlite3\nwith sqlite3.connect(path) as db:\n    pass\n") == [2]
+    assert _connections_left_to_with_blocks(
+        "with closing(sqlite3.connect(path)) as db, db:\n    pass\n") == []

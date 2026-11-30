@@ -292,6 +292,24 @@ export PATH="$(pwd)/.venv/bin:$PATH"
   --critical product_service.py:InFlightWork.leave \
   --critical product_service.py:ProductService._turn_enter \
   --critical product_service.py:ProductService._turn_usage \
+  --critical product_service.py:_AdmissionShare.__init__ \
+  --critical product_service.py:_AdmissionShare.present \
+  --critical product_service.py:_AdmittedTurn.__init__ \
+  --critical product_service.py:_AdmittedTurn.begin \
+  --critical product_service.py:_AdmittedTurn.close \
+  --critical product_service.py:_AdmittedTurn.leave \
+  --critical product_service.py:_AdmittedTurn.cancel \
+  --critical product_service.py:_UnlimitedTurn.begin \
+  --critical product_service.py:_UnlimitedTurn.close \
+  --critical product_service.py:_UnlimitedTurn.cancel \
+  --critical product_service.py:_AdmitEveryTurn.try_enter \
+  --critical product_service.py:TurnAdmission.__init__ \
+  --critical product_service.py:TurnAdmission._share \
+  --critical product_service.py:TurnAdmission.try_enter \
+  --critical product_service.py:TurnAdmission._level \
+  --critical product_service.py:TurnAdmission._prune \
+  --critical product_service.py:TurnAdmission._finish \
+  --critical product_service.py:TurnAdmission.snapshot \
   --critical product_service.py:TenantSecrets.from_directory \
   --critical product_service.py:TenantSecrets.missing \
   --critical product_service.py:TenantSecrets.for_principal \

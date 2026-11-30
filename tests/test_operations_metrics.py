@@ -601,6 +601,8 @@ REPORTED = {
     "PI_MAX_SCHEDULE_BYTES_PER_TENANT": (
         "max_schedule_bytes_per_tenant", "8388611", 8_388_611),
     "PI_MAX_EXPORT_BYTES": ("max_export_bytes", "10485763", 10_485_763),
+    "PI_PROVIDER_SLOTS": ("provider_slots", "3", 3),
+    "PI_EXTRA_IN_FLIGHT_TURNS": ("extra_in_flight_turns", "5", 5),
 }
 
 # Every other variable product_main reads, and why the report leaves it out.
@@ -712,7 +714,13 @@ def test_each_reported_setting_is_the_value_its_component_received(
         "max_schedules_per_tenant": service.schedule_store.max_per_tenant,
         "max_schedule_bytes_per_tenant": service.schedule_store.max_bytes_per_tenant,
         "max_export_bytes": service.data_manager.max_export_bytes,
+        "provider_slots": service.admission.provider_slots,
+        "extra_in_flight_turns": service.admission.extra_in_flight,
     }
+    # Turns are admitted against the turn deadline, and scheduled turns by
+    # the same admission as chat turns: one share of the provider for both.
+    assert service.admission.deadline_s == received["turn_deadline_seconds"]
+    assert booted.scheduler["admission"] is service.admission
     # The scheduler runs scheduled turns under the same deadline and lease.
     assert booted.scheduler["turn_deadline_s"] == received["turn_deadline_seconds"]
     assert booted.scheduler["lease_s"] == received["turn_lease_seconds"]
@@ -798,6 +806,8 @@ def test_no_secret_or_path_reaches_either_metrics_form(tmp_path, monkeypatch):
     ("PI_LLM_RETRIES", "two"),
     ("PI_REQUEST_DEADLINE_SECONDS", "0"),
     ("PI_MAX_CONNECTIONS", "-1"),
+    ("PI_PROVIDER_SLOTS", "0"),
+    ("PI_EXTRA_IN_FLIGHT_TURNS", "0"),
     # Refused in product mode, which takes each tenant's from the auth file
     # and the tenant secret source instead (audit F-09).
     ("PI_SECRET_GITHUB", "ghp_a6_refused_tool_credential"),
