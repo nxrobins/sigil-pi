@@ -1727,3 +1727,37 @@ def test_a_free_slot_is_never_refused_while_nobody_waits(durations, busy):
         assert ticket is not None, (
             f"refused for {retry_after} s with {index} of 3 turns in flight and nobody "
             f"waiting, after turns of {durations[-3:]} s")
+
+
+def _connections_left_to_with_blocks(text):
+    """The line of each `with sqlite3.connect(...)` in `text`."""
+    found = []
+    for node in ast.walk(ast.parse(text)):
+        if isinstance(node, (ast.With, ast.AsyncWith)):
+            for item in node.items:
+                call = item.context_expr
+                if (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+                        and call.func.attr == "connect"
+                        and isinstance(call.func.value, ast.Name)
+                        and call.func.value.id == "sqlite3"):
+                    found.append(node.lineno)
+    return found
+
+
+def test_no_sqlite_connection_is_left_open_by_its_with_block():
+    """THE BUG CLASS: `with sqlite3.connect(...) as db:` reads as if it closed
+    the connection, but a connection's with block only commits or rolls back.
+    Each one stayed open until a full garbage collection, which a connection's
+    own statement cache makes it wait for. scripts/verify_recovery_state.py
+    read the schedule ledger that way, 26 times a failure drill, and under
+    coverage the suite ran out of select()'s 1,024 descriptors. Close it with
+    contextlib.closing, keeping the transaction: `with closing(...) as db, db:`."""
+    sources = [*PI_ROOT.glob("*.py"), *(PI_ROOT / "tests").glob("*.py"),
+               *(PI_ROOT / "scripts").glob("*.py")]
+    found = [f"{path.relative_to(PI_ROOT).as_posix()}:{line}" for path in sorted(sources)
+             for line in _connections_left_to_with_blocks(path.read_text())]
+    assert not found, f"connections left open by their with block: {found}"
+    assert _connections_left_to_with_blocks(
+        "import sqlite3\nwith sqlite3.connect(path) as db:\n    pass\n") == [2]
+    assert _connections_left_to_with_blocks(
+        "with closing(sqlite3.connect(path)) as db, db:\n    pass\n") == []

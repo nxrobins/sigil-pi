@@ -26,6 +26,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -561,7 +562,7 @@ def test_a_release_that_loses_a_sandbox_file_fails_the_category(tmp_path, damage
 def test_a_release_that_drops_or_modifies_schedule_metadata_fails(tmp_path, damage):
     class DamagesSchedules(_DamagesOnTheFaultTurn):
         def damage(self):
-            with sqlite3.connect(self.state_dir / "product-quotas.sqlite3") as db:
+            with closing(sqlite3.connect(self.state_dir / "product-quotas.sqlite3")) as db, db:
                 key = db.execute(
                     "SELECT key FROM schedules WHERE name='drill-daily'").fetchone()[0]
                 if damage == "schedule deleted":
@@ -651,7 +652,7 @@ def test_baseline_schedule_must_belong_to_the_api_creator(tmp_path):
         def drain(self):
             super().drain()
             if self._schedules is not None:
-                with sqlite3.connect(self.state_dir / "product-quotas.sqlite3") as db:
+                with closing(sqlite3.connect(self.state_dir / "product-quotas.sqlite3")) as db, db:
                     db.execute("UPDATE schedules SET principal='another-operator'")
 
     report = _run(tmp_path, service_factory=WrongPrincipal)
@@ -728,7 +729,7 @@ def test_a_refused_start_cannot_damage_schedules_then_reconstruct_them_on_recove
         def try_start(self):
             started, reason = super().try_start()
             if not started:
-                with sqlite3.connect(self.state_dir / "product-quotas.sqlite3") as db:
+                with closing(sqlite3.connect(self.state_dir / "product-quotas.sqlite3")) as db, db:
                     changed[self.state_dir] = db.execute(
                         "SELECT key, every_ms FROM schedules ORDER BY key").fetchall()
                     db.execute("UPDATE schedules SET every_ms=every_ms+1")
@@ -736,7 +737,7 @@ def test_a_refused_start_cannot_damage_schedules_then_reconstruct_them_on_recove
 
         def start(self):
             if self.state_dir in changed:
-                with sqlite3.connect(self.state_dir / "product-quotas.sqlite3") as db:
+                with closing(sqlite3.connect(self.state_dir / "product-quotas.sqlite3")) as db, db:
                     db.executemany("UPDATE schedules SET every_ms=? WHERE key=?",
                                    [(interval, key) for key, interval
                                     in changed.pop(self.state_dir)])

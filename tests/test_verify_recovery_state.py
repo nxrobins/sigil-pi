@@ -4,6 +4,7 @@ import json
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 
 import pytest
 
@@ -26,7 +27,7 @@ def test_snapshot_reads_persisted_files_and_schedule_fields(tmp_path, layout, sc
         (tmp_path / "product-schedules.json").write_text(json.dumps({"key": entry}))
     else:
         (tmp_path / "product-schedules.json").write_text(json.dumps(ROW_MARKER))
-        with sqlite3.connect(tmp_path / "product-quotas.sqlite3") as db:
+        with closing(sqlite3.connect(tmp_path / "product-quotas.sqlite3")) as db, db:
             columns = [field for field in SCHEDULE_FIELDS if field != "message"]
             db.execute("CREATE TABLE schedules (key PRIMARY KEY, " + ", ".join(columns) + ")")
             db.execute("CREATE TABLE schedule_messages (key PRIMARY KEY, message)")
@@ -101,3 +102,35 @@ def test_migrate_capable_candidate_must_declare_both_formats(tmp_path, monkeypat
     monkeypatch.setattr(verifier, "archive_snapshot", lambda *args: state)
     with pytest.raises(ValueError, match="candidate migration formats"):
         verify_state(report, fixture, tmp_path)
+
+
+def test_reading_the_schedule_ledger_closes_its_connection(tmp_path, monkeypatch):
+    """A sqlite3 connection's with block commits or rolls back; it does not
+    close the connection. The reader left each one to the garbage collector,
+    which frees a connection only in a full collection (its statement cache
+    refers back to it), and the failure drill reads the ledger 26 times a
+    run. Under coverage the suite reached 4,760 open files, and every later
+    select() failed with "filedescriptor out of range"."""
+    import scripts.verify_recovery_state as verifier
+
+    (tmp_path / "product-schedules.json").write_text(json.dumps(ROW_MARKER))
+    columns = [field for field in SCHEDULE_FIELDS if field != "message"]
+    with closing(sqlite3.connect(tmp_path / "product-quotas.sqlite3")) as db, db:
+        db.execute("CREATE TABLE schedules (key PRIMARY KEY, " + ", ".join(columns) + ")")
+        db.execute("CREATE TABLE schedule_messages (key PRIMARY KEY, message)")
+        db.execute("INSERT INTO schedules (key, name) VALUES ('key', 'daily')")
+        db.execute("INSERT INTO schedule_messages VALUES ('key', 'hello')")
+    opened = []
+    connect = sqlite3.connect
+
+    def recorded(*args, **kwargs):
+        opened.append(connect(*args, **kwargs))
+        return opened[-1]
+
+    monkeypatch.setattr(verifier.sqlite3, "connect", recorded)
+    schema, schedules = verifier._schedules(tmp_path)
+    assert (schema, list(schedules)) == (2, ["key"])
+    assert opened, "the reader opened no connection"
+    for connection in opened:
+        with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+            connection.execute("SELECT 1")
