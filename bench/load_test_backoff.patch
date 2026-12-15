@@ -17,11 +17,10 @@
                       "alive_at_deadline": False, "stopped_by": None}
              for index, marker in enumerate(markers)}
          self.seed_failures = 0
-@@ -136,6 +138,15 @@
-         with self._lock:
+@@ -137,6 +139,15 @@
              if not success:
                  self.seed_failures += 1
-+
+ 
 +    def refuse(self, profile, result, marker):
 +        """BENCH COPY: a 429 is rejected before the requested operation begins
 +        (docs/api.md) and is asked again after its Retry-After. It is no
@@ -30,9 +29,10 @@
 +        with self._lock:
 +            self.profiles[profile]["refusals"][result["failure_class"]] += 1
 +            self._clients[marker]["refusals"] += 1
- 
++
      def record(self, profile, result, marker, *, continuity=False):
          with self._lock:
+             stats = self.profiles[profile]
 @@ -202,6 +213,7 @@
                      "continuity_failures": stats["continuity_failures"],
                      "isolation_violations": stats["isolation_violations"],
@@ -50,7 +50,7 @@
      }
  
  
-@@ -462,16 +476,34 @@
+@@ -462,16 +476,37 @@
          return _failed("client_error", started)
  
  
@@ -72,13 +72,16 @@
 -                origin, token, args.request_timeout, session,
 -                f"Remember this readiness marker for later: {marker}. "
 -                "Reply with READY and do not use a tool.")
-+            # BENCH COPY: setup 429s are retried, but every attempt gets only the
-+            # setup time left, so setup ends within request_timeout and inside
-+            # the coordinator's readiness wait (request_timeout + 30 s).
++            # BENCH COPY: setup 429s are retried until request_timeout has passed.
++            # Every attempt still gets the full request_timeout: an attempt the
++            # service admits must be allowed to finish, because a client that
++            # gives up does not cancel the turn, and the session's measured
++            # turns would then start while its setup is still running. So setup
++            # can take up to 2 x request_timeout, and main() waits that long.
 +            setup_deadline = time.monotonic() + args.request_timeout
 +            while True:
 +                seed = _turn(
-+                    origin, token, setup_deadline - time.monotonic(), session,
++                    origin, token, args.request_timeout, session,
 +                    f"Remember this readiness marker for later: {marker}. "
 +                    "Reply with READY and do not use a tool.")
 +                if seed["status"] != 429:
@@ -89,7 +92,7 @@
              stats.seed(seed["status"] == 200 and seed["failure_class"] == "none"
                         and seed["tool_calls"] == 0)
          finally:
-@@ -500,6 +532,13 @@
+@@ -500,6 +535,13 @@
                      message = (
                          "Use list_dir exactly once with path '.', then reply with exactly TOOL_OK.")
              result = _turn(origin, token, args.request_timeout, session, message)
@@ -103,3 +106,14 @@
              stats.record(profile, result, marker, continuity=continuity)
              call_number += 1
      except BaseException as error:
+@@ -761,7 +803,9 @@
+         thread.start()
+ 
+     with ready:
+-        seed_deadline = time.monotonic() + args.request_timeout + 30
++        # BENCH COPY: a setup refused for its whole retry window can still run
++        # one full request_timeout after it (_worker), so wait for both.
++        seed_deadline = time.monotonic() + 2 * args.request_timeout + 30
+         while shared["ready"] < len(threads):
+             remaining = seed_deadline - time.monotonic()
+             if remaining <= 0:
