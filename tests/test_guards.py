@@ -876,16 +876,25 @@ def test_load_harness_scores_a_429_as_the_api_defines_it():
             "and may be retried after its `Retry-After` delay")
     assert rule in flat("docs/api.md"), (
         "the API contract lost the rule the load harness scores a 429 by")
-    assert "A `429` is not a measured response" in flat("docs/capacity.md"), (
+    capacity = flat("docs/capacity.md")
+    assert "A `429` refused before its turn began is not a measured response" in capacity, (
         "docs/capacity.md criterion 2 no longer says how a 429 is scored")
+    assert "A `429` from inside a turn carries that telemetry and is a failure" in capacity, (
+        "docs/capacity.md criterion 2 no longer says a 429 from inside a turn is a failure")
     source = (PI_ROOT / "scripts" / "load_test.py").read_text()
     assert re.search(r"^RETRY_SAFE_STATUS = 429$", source, re.M), (
         "scripts/load_test.py no longer names the status the API defines as retry-safe")
     worker = _function_source(source, "_worker")
-    refused = worker.find('result["status"] == RETRY_SAFE_STATUS')
+    # Not every 429 began no turn: one from inside a turn, replayed, runs it
+    # twice. Only _refused may set a response apart, in setup and after it.
+    assert "RETRY_SAFE_STATUS" not in worker and "429" not in worker, (
+        "the load client tests a 429's status itself instead of asking _refused")
+    assert "if not _refused(seed):" in worker, (
+        "the setup loop must ask _refused before it asks a setup turn again")
+    refused = worker.find("if _refused(result):")
     recorded = worker.find("stats.record(")
     assert 0 <= refused < recorded and worker.count("stats.record(") == 1, (
-        "the load client must set a 429 apart before it records a measured request")
+        "the load client must set a refusal apart before it records a measured request")
 
 
 def test_the_load_run_waits_as_long_as_a_refused_setup_may_take():

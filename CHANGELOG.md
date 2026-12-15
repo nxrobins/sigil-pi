@@ -14,7 +14,11 @@ Changelog; version numbers follow Semantic Versioning once a non-development rel
   without telemetry was incomplete telemetry, so a service that refused the turns it could
   not take on time failed for refusing them. A refused turn is now asked again, the same
   turn, after its `Retry-After` and never past the run's deadline; a refused setup turn is
-  asked again until the client's request timeout. The report counts refusals by error code
+  asked again until the client's request timeout. Only a 429 refused before its turn began
+  is set apart: one that names its error code and carries none of the turn's telemetry. A
+  429 from inside a turn (`turn_token_budget_exhausted`, or a daily token quota reached
+  between model attempts), whose saved steps a replay would repeat, and a 429 that names no
+  error code are failures as before. The report counts refusals by error code
   for each profile and each client, apart from the request, latency, telemetry and
   continuity figures (criterion 2 of `docs/capacity.md`). The per-client floor of
   successful requests is unchanged, so refusing turns cannot stand in for serving them. The

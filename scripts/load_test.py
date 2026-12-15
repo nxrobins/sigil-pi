@@ -47,10 +47,10 @@ ERROR_CODE_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 # docs/capacity.md criterion 8 names this counter, as /v1/metrics reports it.
 REPLACEMENT_COUNTER = "runtime_unhealthy_replacements_total"
 # docs/api.md: "A `429` response is rejected before the requested operation
-# begins and may be retried after its `Retry-After` delay." So a 429 is no
-# measured request: its client waits as asked and asks for the same turn
-# again, and the report counts the refusal apart, by its error code
-# (docs/capacity.md, criterion 2).
+# begins and may be retried after its `Retry-After` delay." So a 429 refused
+# before its turn began (_refused says which are) is no measured request: its
+# client waits as asked and asks for the same turn again, and the report
+# counts the refusal apart, by its error code (docs/capacity.md, criterion 2).
 RETRY_SAFE_STATUS = 429
 
 
@@ -156,8 +156,9 @@ class RunStatistics:
                 self.seed_failures += 1
 
     def refuse(self, profile, result, marker):
-        """A 429, setup turns' included: counted by its error code, and in no
-        request, latency, telemetry or continuity figure (RETRY_SAFE_STATUS)."""
+        """A refusal before its turn began (_refused), setup turns' included:
+        counted by its error code, and in no request, latency, telemetry or
+        continuity figure."""
         with self._lock:
             self.profiles[profile]["refusals"][result["failure_class"]] += 1
             self._clients[marker]["refusals"] += 1
@@ -444,6 +445,21 @@ def _request(origin, path, token, timeout, *, payload=None):
     }
 
 
+def _refused(result):
+    """Whether a response is a refusal before its turn began: a 429 naming its
+    error code and carrying none of the turn's telemetry, which the service
+    sets once a turn has begun. Not every 429 is one. turn_token_budget_exhausted,
+    and a daily token quota reached between model attempts, come from inside
+    a turn whose user message and completed steps are saved (docs/api.md):
+    asked again, it would run twice. A 429 that names no error code is a
+    malformed response. Both are measured failures (docs/capacity.md 2)."""
+    code = _error_code(result["body"])
+    return (result["status"] == RETRY_SAFE_STATUS and code is not None
+            and result["failure_class"] == code
+            and result["queue_ms"] is None and result["tool_calls"] is None
+            and result["retries"] is None)
+
+
 def _back_off(result, deadline):
     """Wait as a refusal's Retry-After asks (1 s when it names no number of
     seconds), never past the deadline."""
@@ -515,7 +531,7 @@ def _worker(index, profile, token, marker, origin, args, stats, ready, start, sh
                     origin, token, args.request_timeout, session,
                     f"Remember this readiness marker for later: {marker}. "
                     "Reply with READY and do not use a tool.")
-                if seed["status"] != RETRY_SAFE_STATUS:
+                if not _refused(seed):
                     break
                 stats.refuse(profile, seed, marker)
                 _back_off(seed, setup_deadline)
@@ -549,7 +565,7 @@ def _worker(index, profile, token, marker, origin, args, stats, ready, start, sh
                     message = (
                         "Use list_dir exactly once with path '.', then reply with exactly TOOL_OK.")
             result = _turn(origin, token, args.request_timeout, session, message)
-            if result["status"] == RETRY_SAFE_STATUS:
+            if _refused(result):
                 # Refused before the turn began: counted apart, then the same
                 # turn asked again, so a refusal skips no continuity check.
                 stats.refuse(profile, result, marker)

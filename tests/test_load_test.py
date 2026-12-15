@@ -463,15 +463,21 @@ class _TurnReply:
         return self._body
 
 
-def _http_error(status, code, retry_after=None):
-    headers = {} if retry_after is None else {"Retry-After": retry_after}
+def _http_error(status, code, retry_after=None, *, headers=(), body=None):
+    headers = dict(headers, **({} if retry_after is None else {"Retry-After": retry_after}))
+    if body is None:
+        body = json.dumps({"error": {"code": code}}).encode()
     return urllib.error.HTTPError(
-        "http://127.0.0.1:1/v1/chat", status, code, headers,
-        io.BytesIO(json.dumps({"error": {"code": code}}).encode()))
+        "http://127.0.0.1:1/v1/chat", status, code, headers, io.BytesIO(body))
 
 
 def _refusal(code):
     return _http_error(429, code, retry_after="0")
+
+
+def _in_turn_429(code):
+    """A 429 from inside a turn: the service set its telemetry, so it began."""
+    return _http_error(429, code, retry_after="0", headers=_TurnReply("").headers)
 
 
 def _run_client(monkeypatch, answers, profile="single_step"):
@@ -528,6 +534,38 @@ def test_only_429s_are_set_apart_and_other_failures_still_count(monkeypatch):
     assert single["continuity_checks"] == 1 and single["continuity_failures"] == 1
     assert single["refusals"] == {"capacity_exhausted": 1, "rate_limited": 1}
     assert (client["requests"], client["successes"], client["refusals"]) == (2, 1, 2)
+
+
+@pytest.mark.parametrize("code", ["turn_token_budget_exhausted", "token_quota_exceeded"])
+def test_a_429_from_inside_a_turn_is_a_failure_and_never_asked_again(monkeypatch, code):
+    """turn_token_budget_exhausted, and a daily quota reached between model
+    attempts, come after the turn began: its user message and completed steps
+    are saved (docs/api.md). Asked again, the turn would run twice."""
+    single, _, client, asked = _run_client(
+        monkeypatch, ["READY", _in_turn_429(code), "SINGLE_OK"])
+    assert asked[1] != asked[2]  # the next turn, not the same one again
+    assert single["requests"] == 2 and single["successes"] == 1
+    assert single["failure_classes"] == {code: 1} and single["statuses"] == {"200": 1, "429": 1}
+    assert single["continuity_checks"] == 1 and single["continuity_failures"] == 1
+    assert single["refusals"] == {} and client["refusals"] == 0
+
+
+def test_a_setup_turn_refused_from_inside_is_a_setup_failure_and_never_asked_again(monkeypatch):
+    _, seed_failures, client, asked = _run_client(
+        monkeypatch, [_in_turn_429("turn_token_budget_exhausted"), _MARKER])
+    assert seed_failures == 1 and asked[0] != asked[1] and client["refusals"] == 0
+
+
+@pytest.mark.parametrize("body, failure_class", [
+    (b"<html>too many</html>", "invalid_response"),
+    (b'{"detail": "slow down"}', "http_error"),
+])
+def test_a_429_that_names_no_error_code_is_a_failure(monkeypatch, body, failure_class):
+    single, _, client, asked = _run_client(monkeypatch, [
+        "READY", _http_error(429, "unknown", retry_after="0", body=body), "SINGLE_OK"])
+    assert asked[1] != asked[2]
+    assert single["requests"] == 2 and single["failure_classes"] == {failure_class: 1}
+    assert single["refusals"] == {} and client["refusals"] == 0
 
 
 def test_a_refused_setup_turn_is_asked_again_and_is_not_a_setup_failure(monkeypatch):
