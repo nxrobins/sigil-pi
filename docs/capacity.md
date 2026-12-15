@@ -43,7 +43,16 @@ A run passes only if every condition below is true:
    limit the service reports in force (`effective_settings` in `/v1/metrics`); a service that
    reports none, or whose settings change during the run, cannot pass.
 2. Total non-success response rate is strictly below 0.5%. Transport failures, malformed
-   responses, stable 4xx responses, and 5xx responses all count as failures.
+   responses, stable 4xx responses, and 5xx responses all count as failures. A `429` refused
+   before its turn began is not a measured response: the API defines it as rejected before
+   the requested operation begins (`docs/api.md`), so its client waits its `Retry-After` and
+   asks for the same turn again, and the report counts the refusal apart, by error code, for
+   each profile and each client. Such a refusal names its error code and carries none of the
+   turn's telemetry. A `429` from inside a turn carries that telemetry and is a failure: the
+   turn's token ceiling (`turn_token_budget_exhausted`) or a daily token quota reached
+   between model attempts, after the user message and completed steps were saved. So is a
+   `429` that names no error code. Refusing turns cannot stand in for serving them: every
+   client must still complete its floor of successful requests (criterion 7).
 3. The worse of the two traffic profiles has queue-wait p95 strictly below 2,000 ms. Latency
    and queue p50/p95/p99 are reported separately for single-step and tool-using turns using
    nearest-rank percentiles rounded to 1 ms.
@@ -100,7 +109,11 @@ or tenant names into its report, creates the report as `0600`, and refuses to ov
 It also refuses non-loopback plaintext targets. It refuses redirects, so the bearer token goes
 only to the target, and builds one TLS context for the run before any client starts.
 `--minimum-requests-per-client N` raises the per-client floor and cannot lower it. A response
-the harness does not expect is a failed request and its client carries on; a client that
+the harness does not expect is a failed request and its client carries on. A `429` refused
+before its turn began (criterion 2 says how the harness tells) is a refusal, not a request:
+the client asks for the same turn again after its `Retry-After`,
+never past the run's deadline (a setup turn until its request timeout, after which it is a
+setup failure), and the report's `refusals` count it by error code; a client that
 stops for any other reason is named in `clients.records` with what stopped it, and the run
 cannot pass. `scripts/check_readiness_evidence.py` requires the client records, the floor,
 the unchanged counter, the recorded configuration and complete telemetry from the report

@@ -240,8 +240,9 @@ def test_a_clean_short_run_passes_and_accounts_for_every_client(tmp_path, servic
     assert [record["profile"] for record in records] == [
         "single_step", "tool_using", "single_step", "tool_using"]
     for record in records:
-        assert set(record) == {"client", "profile", "requests", "successes",
+        assert set(record) == {"client", "profile", "requests", "successes", "refusals",
                                "alive_at_deadline", "stopped_by"}
+        assert record["refusals"] == 0
         assert record["alive_at_deadline"] is True and record["stopped_by"] == "deadline"
         assert record["successes"] == record["requests"] >= clients["request_floor"] == 1
     for name in load_test.PROFILES:
@@ -309,7 +310,7 @@ def test_a_client_that_ends_during_setup_does_not_hold_up_the_run(
     report = _run(tmp_path, service.origin)
     assert time.monotonic() - started < 20
     assert report["clients"]["records"][1] == {
-        "client": 1, "profile": "tool_using", "requests": 0, "successes": 0,
+        "client": 1, "profile": "tool_using", "requests": 0, "successes": 0, "refusals": 0,
         "alive_at_deadline": False, "stopped_by": "SystemExit"}
     assert "1 of 2 load clients were not alive at the deadline: client 1 (SystemExit)" in (
         report["evaluation"]["failures"])
@@ -348,7 +349,7 @@ def test_a_client_that_stops_early_is_reported_and_fails_the_run(
     assert evaluation["failures"] == [
         "1 of 2 load clients were not alive at the deadline: client 1 (RuntimeError)"]
     assert report["clients"]["records"][1] == {
-        "client": 1, "profile": "tool_using", "requests": 2, "successes": 2,
+        "client": 1, "profile": "tool_using", "requests": 2, "successes": 2, "refusals": 0,
         "alive_at_deadline": False, "stopped_by": "RuntimeError"}
     assert report["clients"]["records"][0]["alive_at_deadline"] is True
     assert evaluation["clients"]["alive_at_deadline"] == 1
@@ -391,7 +392,7 @@ def test_whatever_ends_a_request_the_run_does_not_pass_silently(
         assert "tool_using has 1 incomplete_telemetry" in report["evaluation"]["failures"]
     else:
         assert client == {
-            "client": 1, "profile": "tool_using", "requests": 1, "successes": 1,
+            "client": 1, "profile": "tool_using", "requests": 1, "successes": 1, "refusals": 0,
             "alive_at_deadline": False, "stopped_by": type(error).__name__}
         assert report["evaluation"]["failures"] == [
             "1 of 2 load clients were not alive at the deadline: "
@@ -534,11 +535,11 @@ def test_a_client_is_not_alive_at_the_deadline_until_it_says_so():
     stats.finish("SIGILLOAD_c", ValueError("stopped"))
     assert stats.clients() == [
         {"client": 0, "profile": "single_step", "requests": 0, "successes": 0,
-         "alive_at_deadline": False, "stopped_by": None},
+         "refusals": 0, "alive_at_deadline": False, "stopped_by": None},
         {"client": 1, "profile": "tool_using", "requests": 0, "successes": 0,
-         "alive_at_deadline": True, "stopped_by": "deadline"},
+         "refusals": 0, "alive_at_deadline": True, "stopped_by": "deadline"},
         {"client": 2, "profile": "single_step", "requests": 0, "successes": 0,
-         "alive_at_deadline": False, "stopped_by": "ValueError"},
+         "refusals": 0, "alive_at_deadline": False, "stopped_by": "ValueError"},
     ]
     with pytest.raises(KeyError):
         stats.record("single_step", {}, "SIGILLOAD_unknown")
