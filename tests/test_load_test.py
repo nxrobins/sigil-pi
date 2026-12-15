@@ -538,6 +538,71 @@ def test_a_refused_setup_turn_is_asked_again_and_is_not_a_setup_failure(monkeypa
     assert single["refusals"] == {"capacity_exhausted": 1}  # every 429 is accounted for
 
 
+def _set_up_on_a_fake_clock(monkeypatch, admitted):
+    """One client's setup through the real _worker, _turn and _request on a
+    fake clock: refused with Retry-After 1 until a second before its setup
+    deadline, then answered by ``admitted(clock, timeout)``. Returns how long
+    setup took, the attempts' timeouts and the run's statistics."""
+    clock = [1000.0]
+    monkeypatch.setattr(load_test.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(load_test.time, "sleep",
+                        lambda seconds: clock.__setitem__(0, clock[0] + seconds))
+    request_timeout = 120.0
+    setup_deadline = clock[0] + request_timeout
+    timeouts = []
+
+    def open_request(request, timeout):
+        timeouts.append(timeout)
+        if clock[0] < setup_deadline - 1:
+            raise _http_error(429, "capacity_exhausted", retry_after="1")
+        return admitted(clock, timeout)
+
+    _answer_with(monkeypatch, open_request)
+    stats = load_test.RunStatistics([_MARKER])
+    shared = {"ready": 0, "deadline": float("-inf")}
+    start = threading.Event()
+    start.set()
+    began = clock[0]
+    load_test._worker(0, "single_step", "token", _MARKER, "http://127.0.0.1:1",
+                      SimpleNamespace(request_timeout=request_timeout, continuity_every=10),
+                      stats, threading.Condition(), start, shared)
+    assert shared["ready"] == 1
+    return clock[0] - began, request_timeout, timeouts, stats
+
+
+def test_a_refused_setup_is_ready_inside_the_coordinators_wait(monkeypatch):
+    """A refused setup is retried until its request timeout has passed, and
+    its last attempt may then run a whole timeout more. The coordinator's
+    wait for every client to be ready must cover both, or a run ends with
+    'load setup timed out' and writes no report."""
+    def held(clock, timeout):
+        clock[0] += timeout  # admitted a second before the deadline, then held
+        raise TimeoutError("timed out")
+
+    took, request_timeout, _, stats = _set_up_on_a_fake_clock(monkeypatch, held)
+    assert took <= load_test.setup_wait(request_timeout)
+    _, seed_failures = stats.report()
+    [client] = stats.clients()
+    assert seed_failures == 1 and client["refusals"] == 119
+
+
+def test_a_setup_turn_admitted_near_its_deadline_gets_the_whole_request_timeout(monkeypatch):
+    """The service does not stop a turn whose client hung up, so a setup turn
+    abandoned early would still be running when the measured turns begin on
+    its session. However late it is admitted, it gets the whole timeout."""
+    def answered(clock, timeout):
+        if timeout < 5:
+            clock[0] += timeout
+            raise TimeoutError("timed out")
+        clock[0] += 5  # a five-second turn
+        return _TurnReply("READY")
+
+    took, request_timeout, timeouts, stats = _set_up_on_a_fake_clock(monkeypatch, answered)
+    assert set(timeouts) == {request_timeout}
+    _, seed_failures = stats.report()
+    assert seed_failures == 0 and took <= load_test.setup_wait(request_timeout)
+
+
 def test_a_refusal_is_retried_after_its_retry_after_but_never_past_the_deadline(monkeypatch):
     slept = []
     monkeypatch.setattr(load_test.time, "sleep", slept.append)

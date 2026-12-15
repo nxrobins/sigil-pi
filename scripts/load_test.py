@@ -52,6 +52,17 @@ REPLACEMENT_COUNTER = "runtime_unhealthy_replacements_total"
 # again, and the report counts the refusal apart, by its error code
 # (docs/capacity.md, criterion 2).
 RETRY_SAFE_STATUS = 429
+
+
+def setup_wait(request_timeout):
+    """How long the run waits for every client's setup. A refused setup turn
+    is asked again until request_timeout has passed, and the attempt admitted
+    last gets a whole request_timeout of its own: the service does not stop
+    a turn whose client hung up, so one cut short would still be running
+    when the measured turns begin on its session. 30 s is for the threads."""
+    return 2 * request_timeout + 30
+
+
 # Every client must complete one successful measured request for each this
 # many seconds of the run (26 over the 60 minutes). It is the default request
 # timeout, the 120-second turn deadline and a margin, so a client that was
@@ -496,17 +507,20 @@ def _worker(index, profile, token, marker, origin, args, stats, ready, start, sh
         try:
             # A refused setup turn is asked again until the client's own
             # request timeout; one still refused then is a setup failure.
+            # Every attempt gets the whole request timeout, however late it
+            # is admitted (setup_wait says why, and covers the last one).
             setup_deadline = time.monotonic() + args.request_timeout
             while True:
                 seed = _turn(
                     origin, token, args.request_timeout, session,
                     f"Remember this readiness marker for later: {marker}. "
                     "Reply with READY and do not use a tool.")
-                if (seed["status"] != RETRY_SAFE_STATUS
-                        or time.monotonic() >= setup_deadline):
+                if seed["status"] != RETRY_SAFE_STATUS:
                     break
                 stats.refuse(profile, seed, marker)
                 _back_off(seed, setup_deadline)
+                if time.monotonic() >= setup_deadline:
+                    break
             stats.seed(seed["status"] == 200 and seed["failure_class"] == "none"
                        and seed["tool_calls"] == 0)
         finally:
@@ -802,7 +816,7 @@ def main(argv=None):
         thread.start()
 
     with ready:
-        seed_deadline = time.monotonic() + args.request_timeout + 30
+        seed_deadline = time.monotonic() + setup_wait(args.request_timeout)
         while shared["ready"] < len(threads):
             remaining = seed_deadline - time.monotonic()
             if remaining <= 0:
