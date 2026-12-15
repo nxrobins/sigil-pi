@@ -1,0 +1,53 @@
+"""Per-window throughput, latency and concurrency of one or more load runs.
+
+argv: <run dir> [<run dir> ...]. The service log has no timestamps, so the
+harness's /v1/metrics poll (every 5 s, one line each) is the clock. A chat
+response is placed in the window of the last poll before it. "In flight" is the
+sum of the window's successful turn durations over the window (Little's law).
+Provider busy uses the late-run back-to-back service times measured by
+late_service_probe.py (2.85 s single-step, 3.76 s tool turn), so it is an
+estimate that fits the second half of an hour best.
+"""
+import collections
+import json
+import statistics
+import sys
+from pathlib import Path
+
+WINDOW_S, POLL_S = 600, 5
+LATE_SERVICE_S = {"single_step": 2.85, "tool_using": 3.76}
+
+for run in map(Path, sys.argv[1:]):
+    report = json.loads((run / "load-test.json").read_text())
+    profile = {f"load-{c['client']:02d}": c["profile"] for c in report["clients"]["records"]}
+    ticks, windows = 0, collections.defaultdict(lambda: {"ok": [], "kinds": collections.Counter(), "429": 0})
+    for line in open(run / "service.log"):
+        if not line.startswith("{"):
+            continue
+        event = json.loads(line)
+        if event.get("event") != "http_request":
+            continue
+        if event["route"] == "/v1/metrics":
+            ticks += 1
+            continue
+        if event["route"] != "/v1/chat":
+            continue
+        window = windows[ticks * POLL_S // WINDOW_S]
+        if event["status"] == 200:
+            window["ok"].append(event["duration_ms"] / 1000)
+            window["kinds"][profile.get(event["principal"], "?")] += 1
+        elif event["status"] == 429:
+            window["429"] += 1
+    print(f"{run.name}  (first window includes the 50 setup turns)")
+    print("minutes   turns/min  median s  p90 s  in flight  single/tool  est. provider busy  429s")
+    for index in sorted(windows)[:6]:
+        w = windows[index]
+        ok = sorted(w["ok"])
+        busy = sum(LATE_SERVICE_S.get(k, 0) * n for k, n in w["kinds"].items()) / WINDOW_S
+        print(f"{index * 10:>2}-{index * 10 + 10:<3}     {len(ok) / 10:6.1f}  {statistics.median(ok):8.1f}"
+              f"  {ok[int(0.9 * len(ok))]:5.1f}  {sum(ok) / WINDOW_S:9.2f}  "
+              f"{w['kinds']['single_step']:4}/{w['kinds']['tool_using']:<4}  {busy:17.0%}  {w['429']:5}")
+    floor = report["clients"]["request_floor"]
+    per_client = sorted(c["successes"] for c in report["clients"]["records"])
+    print(f"successes per client: min {per_client[0]}, median {statistics.median(per_client)}, "
+          f"max {per_client[-1]}; floor {floor}\n")

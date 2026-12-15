@@ -17,3 +17,6 @@ tests/fixtures/native-host-v4/*/target/
 tests/fixtures/native-host-v6/*/target/
 tests/fixtures/native-host-v7/*/target/
 tests/fixtures/native-host-v8/*/target/
+
+# Benchmark run output (bench/knee_run.sh, bench/README.md)
+bench/out/
