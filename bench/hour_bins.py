@@ -44,8 +44,11 @@ for run in map(Path, sys.argv[1:]):
         w = windows[index]
         ok = sorted(w["ok"])
         busy = sum(LATE_SERVICE_S.get(k, 0) * n for k, n in w["kinds"].items()) / WINDOW_S
-        print(f"{index * 10:>2}-{index * 10 + 10:<3}     {len(ok) / 10:6.1f}  {statistics.median(ok):8.1f}"
-              f"  {ok[int(0.9 * len(ok))]:5.1f}  {sum(ok) / WINDOW_S:9.2f}  "
+        # A window can hold only refusals or failures: no latency to report then.
+        median = f"{statistics.median(ok):8.1f}" if ok else f"{'-':>8}"
+        p90 = f"{ok[int(0.9 * len(ok))]:5.1f}" if ok else f"{'-':>5}"
+        print(f"{index * 10:>2}-{index * 10 + 10:<3}     {len(ok) / 10:6.1f}  {median}"
+              f"  {p90}  {sum(ok) / WINDOW_S:9.2f}  "
               f"{w['kinds']['single_step']:4}/{w['kinds']['tool_using']:<4}  {busy:17.0%}  {w['429']:5}")
     floor = report["clients"]["request_floor"]
     per_client = sorted(c["successes"] for c in report["clients"]["records"])

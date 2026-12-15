@@ -50,22 +50,21 @@
      }
  
  
-@@ -460,6 +474,14 @@
-                         payload={"session": session, "message": message})
-     except Exception:
+@@ -462,16 +476,34 @@
          return _failed("client_error", started)
-+
-+
+ 
+ 
 +def _back_off(result, deadline):
 +    try:
 +        wait = float(result.get("retry_after") or 1)
 +    except ValueError:
 +        wait = 1.0
 +    time.sleep(max(0.0, min(wait, deadline - time.monotonic())))
- 
- 
++
++
  def _worker(index, profile, token, marker, origin, args, stats, ready, start, shared):
-@@ -468,10 +490,15 @@
+     # Every tenant uses the same two external names. Isolation therefore
+     # depends on credential-derived namespacing, never friendly client IDs.
      session = f"readiness-{profile.replace('_', '-')}"
      try:
          try:
@@ -73,19 +72,24 @@
 -                origin, token, args.request_timeout, session,
 -                f"Remember this readiness marker for later: {marker}. "
 -                "Reply with READY and do not use a tool.")
++            # BENCH COPY: setup 429s are retried, but every attempt gets only the
++            # setup time left, so setup ends within request_timeout and inside
++            # the coordinator's readiness wait (request_timeout + 30 s).
 +            setup_deadline = time.monotonic() + args.request_timeout
 +            while True:
 +                seed = _turn(
-+                    origin, token, args.request_timeout, session,
++                    origin, token, setup_deadline - time.monotonic(), session,
 +                    f"Remember this readiness marker for later: {marker}. "
 +                    "Reply with READY and do not use a tool.")
-+                if seed["status"] != 429 or time.monotonic() >= setup_deadline:
++                if seed["status"] != 429:
 +                    break
 +                _back_off(seed, setup_deadline)
++                if time.monotonic() >= setup_deadline:
++                    break
              stats.seed(seed["status"] == 200 and seed["failure_class"] == "none"
                         and seed["tool_calls"] == 0)
          finally:
-@@ -500,6 +527,13 @@
+@@ -500,6 +532,13 @@
                      message = (
                          "Use list_dir exactly once with path '.', then reply with exactly TOOL_OK.")
              result = _turn(origin, token, args.request_timeout, session, message)

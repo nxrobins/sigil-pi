@@ -17,20 +17,22 @@ import statistics
 import sys
 
 WINDOW_S = 600
-GIN = re.compile(r'\[GIN\] (\d{4}/\d\d/\d\d - \d\d:\d\d:\d\d) \| (\d+) \|\s+([\d.]+)(ms|s|µs|m[\d.]*s?) \|.*"/v1/messages"')
+GIN = re.compile(r'\[GIN\] (\d{4}/\d\d/\d\d - \d\d:\d\d:\d\d) \| (\d+) \|\s+([\d.hmnsµ]+) \|.*"/v1/messages"')
+UNIT_S = {"h": 3600, "m": 60, "s": 1, "ms": 1e-3, "µs": 1e-6, "ns": 1e-9}
 
 
-def seconds(value, unit):
-    return float(value) / {"s": 1, "ms": 1000, "µs": 1e6}[unit]
+def seconds(text):
+    """A Go duration as GIN prints it: 850µs, 12.5ms, 3.2s, 1m3.5s."""
+    return sum(float(value) * UNIT_S[unit] for value, unit in re.findall(r"([\d.]+)(h|ms|m|s|µs|ns)", text))
 
 
 calls = []
 for line in open(sys.argv[1], errors="replace"):
     match = GIN.search(line)
-    if not match or match.group(4) not in ("s", "ms", "µs"):
+    if not match:
         continue
     end = datetime.datetime.strptime(match.group(1), "%Y/%m/%d - %H:%M:%S").timestamp() + 0.5
-    calls.append((end - seconds(match.group(3), match.group(4)), end, int(match.group(2))))
+    calls.append((end - seconds(match.group(3)), end, int(match.group(2))))
 calls.sort(key=lambda c: c[1])
 
 for run in sys.argv[2:]:

@@ -93,6 +93,8 @@ for index in sorted(bins):
     print(f"{index:>3}  " + "  ".join(f"{c:>12.2f}" if isinstance(c, float) else f"{str(c):>12}" for c in cells))
 
 early = summary([bins[i] for i in range(10) if i in bins], "decode_tps")
+if early is None:
+    sys.exit("no knee: no decode sample in the first 10 minutes to compare against")
 knee = next((i for i in sorted(bins) if i >= 3 and (m := summary(
     [bins[j] for j in (i - 1, i, i + 1) if j in bins], "decode_tps")) is not None and m < 0.7 * early), None)
 if knee is None:
