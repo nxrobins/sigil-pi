@@ -54,7 +54,9 @@ The provider is the binding constraint on this machine. In 10-minute 50-client r
 (§7.4). Over the hour a call went from about 1.5 s to 3.1–3.9 s:
 - **Decode speed halves after about 20 minutes of sustained load,** from about 95 to 45–55
   tokens/s, whatever the prompt length. After 5 idle minutes the same runner process was back
-  to 85–90. No thermal warning was recorded, and the cause is not yet identified.
+  to 85–90. No thermal warning was recorded. The cause is the runner's own GPU memory growing
+  until it fills the Mac's 96 GiB, most likely MLX's buffer cache. Restarting the runner
+  mid-load moved the slowdown 16.5 minutes later, so heat is not the trigger (§7.5).
 - **Every call re-reads its whole history.** With 50 sessions sharing one serial slot, none of
   2,829 calls hit the prefix cache, so prefill grew from 0.3 s to 0.9 s as history grew.
 - **Replies got only a little longer:** a mean of 112–117 output tokens became 116–167.
@@ -441,9 +443,8 @@ speculative-decode log lines. The guarded hour is within a few percent.
 - **It isn't heat that macOS reports.** The machine is a Mac Studio, M3 Ultra, 96 GB.
   `pmset -g therm` has no thermal or performance warning on record, the system reported
   thermal pressure 0 at 14:58, and Low Power Mode is off.
-- **The cause is not identified.** The candidates are GPU clock management under sustained load
-  and MLX's memory allocator. `sudo powermetrics --samplers gpu_power` during a run would
-  separate them.
+- **The cause is the runner's memory, not heat.** §7.5 finds the step comes as the runner's
+  GPU memory fills the Mac's RAM, and moves when the runner is restarted mid-load.
 - **Ollama picks parallelism every time it loads the model,** from free memory: `parallel=2`
   at 13:25 and `parallel=1` at 12:12 and 13:58. A gate run should pin `OLLAMA_NUM_PARALLEL`
   so runs stay comparable.
@@ -454,3 +455,118 @@ levers left on this machine, largest first:
 1. the decode slowdown, worth about 2× in the second half of a run;
 2. re-reading history, a fifth to a quarter of a late call;
 3. reply length, capped per P10.
+
+### 7.5 Where the slowdown comes from
+
+**In short:** the Inkling runner's GPU memory grows until it fills the Mac's 96 GiB of RAM, and
+decode then runs at about half speed. Restarting the runner resets the clock. Heat is not the
+trigger. The likely culprit is MLX's buffer cache, which Ollama 0.40.19 never limits.
+
+**First run: 50 clients, 25 minutes.** Run on 2026-12-08, 15:32–15:58 PST, with levers `hostcall,admit,nocount,noguard` and digest
+`4645c417…` before and after. The model was loaded fresh with `parallel=1`, and one runner
+process (the same pid) served the whole run. Ollama logged 828 calls during the load.
+
+`bench/gpu_watch.py` sampled every 5 s what macOS shows without sudo:
+- GPU utilization and GPU driver memory, from `ioreg`;
+- `vm_stat`;
+- processes over 20% CPU.
+
+GPU clock and power need `sudo powermetrics`, which did not run, so they were not recorded.
+All 484 measured turns succeeded (19.4 turns/min). Each client got 9–10 against a pro-rated
+floor of 11, and 2 tool turns called no tool.
+
+| Minute | Decode (median) | GPU busy | GPU memory in use | GPU memory allocated | Compressed | Swap-outs |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 95 tok/s | 96% | 24.9 GiB | 46 GiB | 7.6 GiB | 0 |
+| 4 | 92 | 96% | 24.6 | 59 | 14.7 | 0 |
+| 8 | 94 | 96% | 24.5 | 60 | 25.8 | 0 |
+| 12 | 89 | 95% | 24.3 | 70 | 34.6 | 0 |
+| 16 | 85 | 96% | 24.3 | 81 | 39.1 | 3.0 GiB/min |
+| 19 | 81 | 96% | 23.5 | 96 | 39.6 | 4.4 GiB/min |
+| 20 | 70 | 84% | 23.3 | 97 | 40.0 | 7.2 GiB/min |
+| 21 | 52 | 82% | 23.5 | 98 | 40.2 | 1.2 GiB/min |
+| 23 | 49 | 76% | 23.3 | 100 | 40.0 | 5.1 GiB/min |
+| 25 | 52 | 79% | 23.2 | 100 | 40.0 | 1.2 GiB/min |
+
+- **The slowdown came back at minute 20.** Decode ran at 95 tokens/s in the first 10 minutes,
+  83 in minutes 15–19, and 52 in minutes 21–25. The guard-off hour stepped down 19.6 minutes
+  after its runner loaded.
+- **It starts as GPU memory fills the machine.**
+  - Memory the GPU was actually using stayed at 23–25 GiB throughout.
+  - Memory the GPU driver had *allocated* grew about 2.5 GiB a minute, from 46 to 97 GiB. The
+    step came as it passed the Mac's 96 GiB of RAM.
+  - On the way there, macOS compressed other memory (7.6 → 40 GiB by minute 15) and then
+    started swapping (from minute 16). The run wrote 98 GiB to swap, counting the 5-minute
+    rest after the load.
+  - Allocated memory the GPU isn't using is what MLX's buffer cache looks like: MLX keeps
+    freed buffers for reuse. By default its limit is MLX's memory limit, which is larger than
+    the recommended GPU working set.
+  - Ollama 0.40.19 calls MLX's `clear_cache` and `set_wired_limit`, but not `set_cache_limit`,
+    and has no setting for it.
+  - `ioreg` reports the whole GPU, not one process. So on its own this is a close match in
+    time, not proof that the runner holds the memory. The reload test below supplies that.
+- **The GPU waits rather than only running slower.** GPU busy fell from 96% to about 80% at
+  the step. A lower clock alone would keep the GPU busy. Idle time accounts for about 40% of
+  the drop, in log terms. The rest is slower work while busy, which could be the clock or
+  memory stalls.
+- **But one idle minute restores the speed while memory stays full.** One minute after the
+  load stopped, three probe calls decoded at 92 tokens/s. At that moment allocated GPU memory
+  was still 98 GiB, compression 40 GiB, and macOS was swapping about 11 GiB a minute. So full
+  memory does not slow every call. Either the slowdown needs back-to-back calls on top of full
+  memory, or it comes from something an idle minute resets, such as GPU clocks or temperature.
+- **Other processes don't explain it.** Comparing the 5 minutes either side of the step:
+  - `syspolicyd` went from 18% to 27% CPU on average;
+  - the Docker VM went from 23% to 18%;
+  - the only newcomers were other sessions' SIGIL test binaries, at 10–13%.
+
+**Reload test: 50 clients, 42 minutes, runner restarted at minute 15.** Run on 2026-12-08,
+16:21–17:05 PST, same levers and digest, with `bench/knee_run.sh nopm dur=2520 reload=900`.
+- **The restart:** at minute 15 the script asked Ollama to unload Inkling. Under steady load
+  Ollama kept the runner, because each new call brings its own keep-alive. After 30 s the
+  script sent the runner SIGTERM.
+- **The new runner** was serving 3 s later. Two provider calls failed with `500`, but no
+  measured turn failed: 801 of 801 succeeded, 19.1 turns/min, 16 per client against a
+  pro-rated floor of 18.
+- **A confound:** the new runner chose `parallel=2` (the first chose 1), so per-call decode
+  speed after the restart mixes calls that shared the GPU with calls that ran alone. The
+  table therefore uses output tokens per minute across all calls, which doesn't depend on
+  parallelism.
+
+| Minute | Output tokens/min (2-min window) | GPU busy | GPU memory allocated | Compressed | Runner |
+|---:|---:|---:|---:|---:|---|
+| 0 | 4,868 | 97% | 46 GiB | 4.6 GiB | first |
+| 8 | 4,178 | 97% | 70 | 23.0 | first |
+| 14 | 3,745 | 96% | 84 | 39.5 | first; swapping from minute 13 |
+| 16 | 4,284 | 95% | 55 | 0.9 | restarted at 15.6 |
+| 20 | 3,968 | 95% | 84 | 20.2 | second |
+| 26 | 4,621 | 95% | 85 | 30.5 | second |
+| 30 | 3,076 | 95% | 90 | 38.6 | second |
+| 32 | 2,381 | 80% | 97 | 40.5 | second |
+| 36 | 2,347 | 77% | 97 | 40.2 | second |
+| 40 | 2,404 | 93% | 96 | 39.0 | second |
+
+By the same measure, the first run went from 3,700–5,000 output tokens/min to 2,300–2,700 at
+minute 20.
+
+- **The step moved with the restart.** It came at minute 32, 16.5 minutes after the restart,
+  not at minute 20. Through minutes 16–31 the GPU stayed 95% busy at full output, and the gap
+  at the restart was 3 s. Heat built up over 20 minutes cannot reset in 3 s, so heat or clock
+  limits are not what triggers the step.
+- **The memory is the runner's own.** The restart dropped compressed memory from 38 GiB to
+  0.9 GiB and allocated GPU memory from 84 to 55 GiB. So what macOS had been compressing was
+  the old runner's memory, not other programs'.
+- **The step comes at the same memory level each time.** In both runs it arrived as allocated
+  GPU memory reached 96–97 GiB and compression reached about 40 GiB. Swapping alone is not
+  enough: the first runner swapped from minute 13 and was still at full speed at minute 15.
+- **Still open:** why one idle minute restores speed while memory stays full (first run,
+  above). One possibility is that only steady back-to-back calls keep the runner faulting
+  pages it needs. These runs can't tell.
+
+**What it means.**
+- **For runs on this Mac:** restarting the runner every 15 minutes would keep it near rested
+  speed for about 3 s and two failed provider calls each time. §7.3 puts rested speed at
+  about 22 successes per client at best, so it still can't reach 26.
+- **The real fix** is to limit MLX's buffer cache in the runner. Ollama exposes no setting for
+  it, so that is a change or a report for Ollama, not for sigil-pi.
+- **`sudo powermetrics`** would still show the GPU clock directly, but the reload test answers
+  the question it was for.
