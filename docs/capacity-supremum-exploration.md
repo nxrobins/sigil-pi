@@ -270,8 +270,8 @@ cache prototype were never committed and were lost in the same restart.
 
 ## 7. Experiments
 
-Benchmark prototype: `bench/serve_supremum.py` in the session scratchpad (not committed; rebuilt
-from the session transcripts after the restart). Levers can be combined:
+The scripts are in [`bench/`](../bench/README.md), which also says how to run them. The
+benchmark prototype is `bench/serve_supremum.py`, and its levers can be combined:
 - `hostcall`
 - `nocount`
 - `admit`, whose policy is `bench/admission.py`
@@ -281,8 +281,8 @@ Provider-side numbers come from Ollama's own log: `bench/ollama_busy.py` (busy t
 per-call service time) and `bench/ollama_calls.py` (prefix-cache result, prefill and decode
 per call).
 
-Runs use `bench/load_test_backoff.py`, a copy of the harness that honors `Retry-After` the way
-the API contract tells clients to. It counts `429`s apart from measured requests and asks the
+Runs use the harness with `bench/load_test_backoff.patch` applied, so that it honors
+`Retry-After` the way the API contract tells clients to. It counts `429`s apart from measured requests and asks the
 same turn again. The same scoring is proposed for the real harness in
 [nxrobins/sigil-pi#61](https://github.com/nxrobins/sigil-pi/pull/61). Its numbers are for
 comparison only; the unmodified harness stays the qualification tool.
