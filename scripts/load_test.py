@@ -46,11 +46,12 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 ERROR_CODE_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 # docs/capacity.md criterion 8 names this counter, as /v1/metrics reports it.
 REPLACEMENT_COUNTER = "runtime_unhealthy_replacements_total"
-# docs/api.md: "A `429` response is rejected before the requested operation
-# begins and may be retried after its `Retry-After` delay." So a 429 refused
-# before its turn began (_refused says which are) is no measured request: its
-# client waits as asked and asks for the same turn again, and the report
-# counts the refusal apart, by its error code (docs/capacity.md, criterion 2).
+# docs/api.md: a 429 without a chat turn's telemetry "was rejected before the
+# requested operation began, and may be retried after its `Retry-After`
+# delay"; one from inside a turn is not replay-safe. So a 429 refused before
+# its turn began (_refused says which are) is no measured request: its client
+# waits as asked and asks for the same turn again, and the report counts the
+# refusal apart, by its error code (docs/capacity.md, criterion 2).
 RETRY_SAFE_STATUS = 429
 
 

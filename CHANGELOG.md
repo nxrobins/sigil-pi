@@ -7,8 +7,9 @@ Changelog; version numbers follow Semantic Versioning once a non-development rel
 
 ### Changed
 
-- The load harness scores a `429` as the API defines it: rejected before the requested
-  operation begins, and retryable after its `Retry-After` (`docs/api.md`). It counted every
+- The load harness scores a `429` refused before its turn began as the API defines it:
+  rejected before the requested operation began, and retryable after its `Retry-After`
+  (`docs/api.md`). It counted every
   429 as a failed request, and did not retry it: one refused turn counted against the 0.5%
   error-rate criterion, a refused continuity check was a continuity failure, and a refusal
   without telemetry was incomplete telemetry, so a service that refused the turns it could
@@ -18,7 +19,11 @@ Changelog; version numbers follow Semantic Versioning once a non-development rel
   is set apart: one that names its error code and carries none of the turn's telemetry. A
   429 from inside a turn (`turn_token_budget_exhausted`, or a daily token quota reached
   between model attempts), whose saved steps a replay would repeat, and a 429 that names no
-  error code are failures as before. The report counts refusals by error code
+  error code are failures as before. `docs/api.md` said every 429 was rejected before the
+  requested operation began, which its own paragraph on the turn token ceiling contradicted;
+  it now says a 429 is retry-safe only without a chat turn's telemetry headers, and that one
+  from inside a turn must be reconciled with the session export, as for a `502`. The report
+  counts refusals by error code
   for each profile and each client, apart from the request, latency, telemetry and
   continuity figures (criterion 2 of `docs/capacity.md`). The per-client floor of
   successful requests is unchanged, so refusing turns cannot stand in for serving them. The

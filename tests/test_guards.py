@@ -863,19 +863,28 @@ def _function_source(source, name):
 
 
 def test_load_harness_scores_a_429_as_the_api_defines_it():
-    """A 429 is rejected before the requested operation begins (docs/api.md).
-    The load harness scored every one as a failed request, so a service that
-    refused the turns it could not take on time failed criterion 2 for
-    refusing them, and a refused continuity check failed criterion 5. Pinned
-    together: the API rule the harness relies on, the criterion that says how
-    a 429 is scored, and the client loop's order, which sets a 429 apart
-    before anything records a measured request."""
+    """A 429 without a turn's telemetry was rejected before the requested
+    operation began (docs/api.md). The load harness scored every one as a
+    failed request, so a service that refused the turns it could not take on
+    time failed criterion 2 for refusing them, and a refused continuity check
+    failed criterion 5. The API then said every 429 was such a refusal, which
+    its own turn-budget paragraph contradicted, and the harness replayed 429s
+    from inside a turn. Pinned together: the API rule the harness relies on and
+    its exception, the criterion that says how a 429 is scored, and the
+    client loop, which asks _refused before anything records a measured
+    request."""
     def flat(path):
         return " ".join((PI_ROOT / path).read_text().split())
-    rule = ("A `429` response is rejected before the requested operation begins "
-            "and may be retried after its `Retry-After` delay")
-    assert rule in flat("docs/api.md"), (
-        "the API contract lost the rule the load harness scores a 429 by")
+    api = flat("docs/api.md")
+    rule = ("A `429` that carries none of a chat turn's `Server-Timing`, "
+            "`X-Sigil-Tool-Calls` and `X-Sigil-Retries` headers was rejected before "
+            "the requested operation began, and may be retried after its "
+            "`Retry-After` delay")
+    assert rule in api, "the API contract lost the rule the load harness scores a 429 by"
+    assert "A chat turn can also end in a `429` after it began" in api, (
+        "the API contract no longer says which 429s are not replay-safe")
+    assert "A `429` response is rejected before the requested operation begins" not in api, (
+        "the API contract again says every 429 is retry-safe, which an in-turn 429 is not")
     capacity = flat("docs/capacity.md")
     assert "A `429` refused before its turn began is not a measured response" in capacity, (
         "docs/capacity.md criterion 2 no longer says how a 429 is scored")
