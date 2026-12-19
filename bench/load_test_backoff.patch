@@ -50,10 +50,25 @@
      }
  
  
-@@ -462,16 +476,37 @@
+@@ -462,16 +476,52 @@
          return _failed("client_error", started)
  
  
++def _refused(result):
++    """BENCH COPY (as #61's 8fe397a): whether a response is a refusal before its
++    turn began: a 429 naming its error code and carrying none of the turn's
++    telemetry, which the service sets once a turn has begun. Not every 429 is
++    one. turn_token_budget_exhausted, and a daily token quota reached between
++    model attempts, come from inside a turn whose user message and completed
++    steps are saved: asked again, it would run twice. A 429 that names no error
++    code is a malformed response. Both are measured failures."""
++    code = _error_code(result["body"])
++    return (result["status"] == 429 and code is not None
++            and result["failure_class"] == code
++            and result["queue_ms"] is None and result["tool_calls"] is None
++            and result["retries"] is None)
++
++
 +def _back_off(result, deadline):
 +    try:
 +        wait = float(result.get("retry_after") or 1)
@@ -84,7 +99,7 @@
 +                    origin, token, args.request_timeout, session,
 +                    f"Remember this readiness marker for later: {marker}. "
 +                    "Reply with READY and do not use a tool.")
-+                if seed["status"] != 429:
++                if not _refused(seed):
 +                    break
 +                _back_off(seed, setup_deadline)
 +                if time.monotonic() >= setup_deadline:
@@ -92,21 +107,21 @@
              stats.seed(seed["status"] == 200 and seed["failure_class"] == "none"
                         and seed["tool_calls"] == 0)
          finally:
-@@ -500,6 +535,13 @@
+@@ -500,6 +550,13 @@
                      message = (
                          "Use list_dir exactly once with path '.', then reply with exactly TOOL_OK.")
              result = _turn(origin, token, args.request_timeout, session, message)
-+            if result["status"] == 429:
-+                # BENCH COPY: rejected before it began, so counted apart and not
-+                # as a request; back off, then ask again for the same turn, so a
-+                # continuity check is not skipped by a rejection.
++            if _refused(result):
++                # BENCH COPY: refused before it began (_refused), so counted apart
++                # and not as a request; back off, then ask again for the same
++                # turn, so a continuity check is not skipped by a rejection.
 +                stats.refuse(profile, result, marker)
 +                _back_off(result, shared["deadline"])
 +                continue
              stats.record(profile, result, marker, continuity=continuity)
              call_number += 1
      except BaseException as error:
-@@ -761,7 +803,9 @@
+@@ -761,7 +818,9 @@
          thread.start()
  
      with ready:
