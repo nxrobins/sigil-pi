@@ -856,6 +856,67 @@ def test_product_contract_states_retry_idempotency_and_state_schema_rules():
         assert rule in state, f"state compatibility contract lost required rule: {rule}"
 
 
+def _function_source(source, name):
+    function = next(node for node in ast.parse(source).body
+                    if isinstance(node, ast.FunctionDef) and node.name == name)
+    return ast.get_source_segment(source, function)
+
+
+def test_load_harness_scores_a_429_as_the_api_defines_it():
+    """A 429 without a turn's telemetry was rejected before the requested
+    operation began (docs/api.md). The load harness scored every one as a
+    failed request, so a service that refused the turns it could not take on
+    time failed criterion 2 for refusing them, and a refused continuity check
+    failed criterion 5. The API then said every 429 was such a refusal, which
+    its own turn-budget paragraph contradicted, and the harness replayed 429s
+    from inside a turn. Pinned together: the API rule the harness relies on and
+    its exception, the criterion that says how a 429 is scored, and the
+    client loop, which asks _refused before anything records a measured
+    request."""
+    def flat(path):
+        return " ".join((PI_ROOT / path).read_text().split())
+    api = flat("docs/api.md")
+    rule = ("A `429` that carries none of a chat turn's `Server-Timing`, "
+            "`X-Sigil-Tool-Calls` and `X-Sigil-Retries` headers was rejected before "
+            "the requested operation began, and may be retried after its "
+            "`Retry-After` delay")
+    assert rule in api, "the API contract lost the rule the load harness scores a 429 by"
+    assert "A chat turn can also end in a `429` after it began" in api, (
+        "the API contract no longer says which 429s are not replay-safe")
+    assert "A `429` response is rejected before the requested operation begins" not in api, (
+        "the API contract again says every 429 is retry-safe, which an in-turn 429 is not")
+    capacity = flat("docs/capacity.md")
+    assert "A `429` refused before its turn began is not a measured response" in capacity, (
+        "docs/capacity.md criterion 2 no longer says how a 429 is scored")
+    assert "A `429` from inside a turn carries that telemetry and is a failure" in capacity, (
+        "docs/capacity.md criterion 2 no longer says a 429 from inside a turn is a failure")
+    source = (PI_ROOT / "scripts" / "load_test.py").read_text()
+    assert re.search(r"^RETRY_SAFE_STATUS = 429$", source, re.M), (
+        "scripts/load_test.py no longer names the status the API defines as retry-safe")
+    worker = _function_source(source, "_worker")
+    # Not every 429 began no turn: one from inside a turn, replayed, runs it
+    # twice. Only _refused may set a response apart, in setup and after it.
+    assert "RETRY_SAFE_STATUS" not in worker and "429" not in worker, (
+        "the load client tests a 429's status itself instead of asking _refused")
+    assert "if not _refused(seed):" in worker, (
+        "the setup loop must ask _refused before it asks a setup turn again")
+    refused = worker.find("if _refused(result):")
+    recorded = worker.find("stats.record(")
+    assert 0 <= refused < recorded and worker.count("stats.record(") == 1, (
+        "the load client must set a refusal apart before it records a measured request")
+
+
+def test_the_load_run_waits_as_long_as_a_refused_setup_may_take():
+    """The run waited request_timeout + 30 s for every client's setup, but a
+    refused setup is asked again for request_timeout and its last attempt
+    may run a whole timeout more, so a run under admission could end 'load
+    setup timed out' with no report. tests/test_load_test.py holds a client's
+    setup to setup_wait; this holds the run's wait to it."""
+    source = (PI_ROOT / "scripts" / "load_test.py").read_text()
+    assert "time.monotonic() + setup_wait(args.request_timeout)" in _function_source(
+        source, "main"), "the run's readiness wait is no longer setup_wait"
+
+
 def test_readme_tools_table_matches_the_manifest():
     """The README table is how a reader learns the toolset, and the manifest
     is what the agent actually offers. Nothing tied them together, so adding

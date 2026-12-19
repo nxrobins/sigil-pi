@@ -12,6 +12,13 @@ Mount the checkout read-only at `/src`, the verified archive read-only at `/cand
 
 Run both commands from `/src` inside the container.
 
+The fixture measures with the harness v0.5.0 was measured with, and nothing else:
+`run.py` refuses any `scripts/load_test.py` but SHA-256 `bfbc5adc…`, and `verify.py`
+recomputes the digests of its seven source files from the checkout. The harness has since
+begun counting 429 refusals apart from requests (`docs/capacity.md`, criterion 2), so mount
+a checkout of `c8d0a41`, whose sources match the recorded digests, to run or verify this
+fixture.
+
 ```sh
 python qualification/load-v0.5.0/run.py /candidate/sigil-pi-0.5.0-linux-x86_64.tar.gz /results/full
 python qualification/load-v0.5.0/verify.py /results/full
