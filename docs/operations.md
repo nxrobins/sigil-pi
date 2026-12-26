@@ -196,7 +196,11 @@ and substitutes it in its HTTP shim. The compiler's environment carries no `PI_*
   in effective settings. Each slot adds a SIGIL execution thread and a transport
   thread. Size the provider and memory for the total concurrency before enabling.
   The startup handshake must confirm the requested capacity. Compilation and
-  non-model forges stay serial per compiler. Sessions retain their ordering.
+  non-model forges stay serial per compiler. With four compilers, two take
+  parsing and tool work while all four accept model calls. This limits the
+  copies of compiled tools kept in memory. Larger pools use half the compilers
+  rounded up for local work. A smaller pool uses up to two. Sessions retain
+  their ordering.
   If a caller times out after submission, its slot stays reserved until SIGIL
   responds or the compiler exits. The response is discarded, with no automatic
   replay by the transport. A broken stream or a stalled compiler can still

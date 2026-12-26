@@ -154,3 +154,19 @@ def test_compiler_exit_fails_pending_requests_then_replaces_once(fixture):
     assert call("next")["data"]["output_text"] == "next"
     assert len(received) == 3
     assert pool.generation == 2 and pool.unhealthy_replacements == 1
+
+
+def test_local_work_stays_on_a_subset_and_recovers_after_failure():
+    from model_io import ModelIoPool
+    pool = ModelIoPool(lambda: None, size=4, slots=13, handshake_timeout_s=1)
+    first, second, third, fourth = pool._lanes
+    pool._idle.extend([fourth, third, second, first])
+    assert pool._choose({}) is second
+    pool._idle.remove(second)
+    assert pool._choose({}) is first
+    pool._idle.remove(first)
+    # Busy local workers don't spill the warm working set onto every compiler.
+    assert pool._choose({}) is None
+    assert pool._choose({"grants": {"http_timeout_ms": 100}}) is fourth
+    first._unrecoverable = True
+    assert pool._choose({}) is third

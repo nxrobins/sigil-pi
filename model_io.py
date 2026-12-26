@@ -151,7 +151,12 @@ class ModelIoPool(RuntimePool):
         for lane in self._idle:
             lane.retire_if_exited()
         if "http_timeout_ms" not in (kwargs.get("grants") or {}):
-            return super()._choose(kwargs)
+            # Keep the parser and tool working sets on half the compilers.
+            # The others remain available for model submissions during
+            # CPU bursts. Replace failed lanes in the subset automatically.
+            healthy = [lane for lane in self._lanes if lane.is_healthy]
+            local = healthy[:max(2, (self.capacity + 1) // 2)]
+            return next((lane for lane in self._idle if lane in local), None)
         # Each idle lane has at most one writer. Its reader can only reduce
         # the load until we submit. Prefer the least occupied compiler.
         best = None
