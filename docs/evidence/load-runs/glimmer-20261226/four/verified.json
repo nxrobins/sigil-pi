@@ -1,0 +1,15 @@
+{
+  "report_sha256": "b1eac57ebeefa2c2a1411d71049b5ad50f750d9911c055c2185b45a2c84b7b20",
+  "artifact_sha256": "7e853429e973467a9fe58c05a065e73aaa38d4ed90ad67f51970510a54451cf9",
+  "process_growth": {
+    "rss_bytes": 544112640,
+    "threads": 62,
+    "fds": 128
+  },
+  "passed": false,
+  "failures": [
+    "worst profile queue p95 is not below 2000 ms",
+    "load report is not qualification-eligible",
+    "host and compiler rss_bytes growth exceeds bound"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "report_sha256": "900ba19e66bdc760b8d093dba3650a9b81ea573e44288d7ca54a758e39308024",
+  "artifact_sha256": "7e853429e973467a9fe58c05a065e73aaa38d4ed90ad67f51970510a54451cf9",
+  "process_growth": {
+    "rss_bytes": 615309312,
+    "threads": 63,
+    "fds": 129
+  },
+  "passed": false,
+  "failures": [
+    "request error rate 0.676159 is not below 0.005",
+    "worst profile queue p95 is not below 2000 ms",
+    "single_step has 57 continuity_failures",
+    "tool_using has 603 tool_contract_violations",
+    "tool_using has 70 continuity_failures",
+    "50 of 50 load clients completed fewer than 26 successful requests: client 0 (15), client 1 (12), client 2 (15), client 3 (9), client 4 (8), client 5 (8), client 6 (7), client 7 (9), client 8 (15), client 9 (13) and 40 more",
+    "load profile single_step has continuity_failures",
+    "incomplete process sampling",
+    "process topology changed",
+    "host and compiler rss_bytes growth exceeds bound"
+  ]
+}
