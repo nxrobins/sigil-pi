@@ -63,7 +63,7 @@ sigil-pi = "product_main:main"    # the authenticated /v1 product host
 py-modules = [
     "agent", "toolchain", "make_chat_turn",
     # the v1 product host and the vendored runtime client it forges through
-    "product_main", "product_service", "runtime_client", "sigil_compose",
+    "product_main", "product_service", "runtime_client", "model_io", "sigil_compose",
     "state_tool",
 ]
 

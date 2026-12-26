@@ -188,9 +188,19 @@ and substitutes it in its HTTP shim. The compiler's environment carries no `PI_*
   invalid, conflicting or oversized length, or a body that ends before it, is
   `400 invalid_content_length`.
 - `PI_COMPILER_POOL_SIZE` (default `4`, maximum `32`) independently supervised compiler
-  processes per product worker, warmed concurrently before readiness. Each compiler runs
-  one forge at a time; separate sessions
-  can overlap. Same-session ordering is unchanged. Setting `1` restores serial execution.
+  processes per product worker, warmed concurrently before readiness. Set both pool
+  size and model I/O per compiler to `1` for serial execution.
+- `PI_MODEL_IO_PER_COMPILER` defaults to `1`. Values from `2` through `16` opt into
+  concurrent, bounded HTTP forges in SIGIL. Pool size times this value sets the
+  whole-turn admission limit and cannot exceed 64. Check `model_io_per_compiler`
+  in effective settings. Each slot adds a SIGIL execution thread and a transport
+  thread. Size the provider and memory for the total concurrency before enabling.
+  The startup handshake must confirm the requested capacity. Compilation and
+  non-model forges stay serial per compiler. Sessions retain their ordering.
+  If a caller times out after submission, its slot stays reserved until SIGIL
+  responds or the compiler exits. The response is discarded, with no automatic
+  replay by the transport. A broken stream or a stalled compiler can still
+  fail all outstanding requests on that compiler.
 - `PI_MODEL_HTTP_TIMEOUT_MS` (default and maximum `60000`) is SIGIL's total deadline for
   one provider HTTP request, including headers and the complete body, capped by the turn's
   remaining time. It applies to counting and generation. The runtime must advertise

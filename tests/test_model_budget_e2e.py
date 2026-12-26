@@ -21,7 +21,7 @@ from product_service import (AuthRegistry, DurableQuotaStore, ProductDataManager
 
 @contextmanager
 def running(tmp_path, *, delay=0, count=40, limit=10000, retries=0, http_ms=6000,
-            response_usage=None, drop=False, respond=None):
+            response_usage=None, drop=False, respond=None, io_slots=1):
     needs_toolchain()
     seen = {'active': 0, 'peak': 0, 'calls': 0, 'counts': 0, 'requests': [], 'count_requests': [], 'started': threading.Event()}
     lock = threading.Lock()
@@ -71,7 +71,7 @@ def running(tmp_path, *, delay=0, count=40, limit=10000, retries=0, http_ms=6000
     threading.Thread(target=provider.serve_forever, daemon=True).start()
     audit_key = b'e2e-audit-signing-key-with-at-least-32-bytes'
     try:
-        with build_runtime(MCP_BIN, 20, lambda _: None, pool_size=2) as runtime:
+        with build_runtime(MCP_BIN, 20, lambda _: None, pool_size=2 // io_slots, io_slots=io_slots) as runtime:
             agent = PiAgent(f'http://127.0.0.1:{provider.server_port}/v1/messages', 'provider-test-key',
                 store=SessionStore(tmp_path/'sessions'), sandbox_root=tmp_path/'sandboxes',
                 mcp=runtime, model='test-model', max_tokens=100, http_timeout_ms=http_ms,
@@ -114,8 +114,9 @@ def running(tmp_path, *, delay=0, count=40, limit=10000, retries=0, http_ms=6000
         provider.server_close()
 
 
-def test_slow_model_calls_overlap_through_real_sigil_and_http(tmp_path):
-    with running(tmp_path, delay=3) as (chat, quota, seen):
+@pytest.mark.parametrize("io_slots", [1, 2])
+def test_slow_model_calls_overlap_through_real_sigil_and_http(tmp_path, io_slots):
+    with running(tmp_path, io_slots=io_slots, delay=3) as (chat, quota, seen):
         with ThreadPoolExecutor(2) as threads:
             results = list(threads.map(chat, ['a', 'b']))
         assert [status for status, _ in results] == [200, 200], results
@@ -125,16 +126,26 @@ def test_slow_model_calls_overlap_through_real_sigil_and_http(tmp_path):
         assert quota.tenant_usage('b')['tokens_today'] == 45
 
 
-def test_budget_refuses_before_generation(tmp_path):
-    with running(tmp_path, count=5000, limit=2000) as (chat, quota, seen):
+@pytest.mark.parametrize("io_slots", [1, 2])
+def test_budget_refuses_before_generation(tmp_path, io_slots):
+    with running(tmp_path, io_slots=io_slots, count=5000, limit=2000) as (chat, quota, seen):
         status, body = chat()
         assert (status, body['error']['code']) == (429, 'turn_token_budget_exhausted')
         assert seen['counts'] == 1 and seen['calls'] == 0
         assert quota.tenant_usage('a')['tokens_today'] == 0
 
 
-def test_timeout_keeps_the_charge_and_next_tenant_can_run(tmp_path):
-    with running(tmp_path, delay=1, http_ms=250) as (chat, quota, seen):
+@pytest.mark.parametrize("io_slots", [1, 2])
+def test_timeout_keeps_the_charge_and_next_tenant_can_run(tmp_path, io_slots):
+    with running(tmp_path, io_slots=io_slots, delay=1, http_ms=250) as (chat, quota, seen):
+        if io_slots > 1:
+            # The extension charges cold compilation to its absolute deadline.
+            # Warm only the count path so the 250 ms expiry is in generation.
+            agent = seen["agent"]
+            agent.http_timeout_ms = 6000
+            assert agent._count_input_tokens({"model": "test-model"}, None) == 40
+            agent.http_timeout_ms = 250
+            assert seen["calls"] == 0
         assert chat()[0] == 502
         assert seen['calls'] == 1
         assert quota.tenant_usage('a')['tokens_today'] == 1164
@@ -213,8 +224,9 @@ def test_exhaustion_preserves_tool_progress_and_followup_can_resume(tmp_path):
             assert {k: v for k, v in requested.items() if k != 'max_tokens'} in seen['count_requests']
 
 
-def test_same_session_is_serialized_with_multiple_compilers(tmp_path):
-    with running(tmp_path, delay=.2) as (chat, quota, seen):
+@pytest.mark.parametrize("io_slots", [1, 2])
+def test_same_session_is_serialized_with_multiple_compilers(tmp_path, io_slots):
+    with running(tmp_path, io_slots=io_slots, delay=.2) as (chat, quota, seen):
         with ThreadPoolExecutor(2) as threads:
             assert [status for status, _ in threads.map(chat, ['a', 'a'])] == [200, 200]
         assert seen['peak'] == 1 and seen['calls'] == 2

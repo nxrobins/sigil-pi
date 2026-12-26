@@ -58,6 +58,7 @@ from pathlib import Path
 
 import toolchain
 from runtime_client import RuntimePool
+from model_io import ModelIoPool
 
 PI_ROOT = Path(__file__).resolve().parent
 
@@ -1833,8 +1834,11 @@ class PiAgent:
         self._locks = {}
         self._locks_guard = threading.Lock()
         # One owner per compiler connection; measure waiting here for telemetry.
-        self._forge_lock = threading.BoundedSemaphore(mcp.capacity if isinstance(mcp, RuntimePool) else 1)
-        self._turn_queue = _TurnQueue(mcp.capacity) if isinstance(mcp, RuntimePool) else None
+        capacity = mcp.capacity if isinstance(mcp, RuntimePool) else 1
+        if isinstance(mcp, ModelIoPool):
+            capacity = mcp.turn_capacity
+        self._forge_lock = threading.BoundedSemaphore(capacity)
+        self._turn_queue = _TurnQueue(capacity) if isinstance(mcp, RuntimePool) else None
         self._turn_context = threading.local()
         manifest_path = manifest_path or PI_ROOT / "tools" / "manifest.json"
         self.manifest = json.loads(Path(manifest_path).read_text())
@@ -1933,6 +1937,15 @@ class PiAgent:
                 getattr(self._turn_context, "forge_queue_wait_ms", 0.0)
                 + (time.monotonic() - queue_started) * 1000.0)
             runtime_limits = {}
+            if isinstance(self._mcp, ModelIoPool):
+                # With concurrent IO the semaphore bounds outstanding turns.
+                # The actual compiler wait is inside the pool.
+                waiting = time.monotonic()
+
+                def checked_out():
+                    self._turn_context.forge_queue_wait_ms += (time.monotonic() - waiting) * 1000
+
+                runtime_limits["on_checkout"] = checked_out
             if deadline is not None:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
