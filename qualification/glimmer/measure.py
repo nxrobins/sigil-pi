@@ -18,7 +18,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "qualification/load-v0.5.0")]
 from run import credentials, sample_processes
-from scripts.build_release import load_candidate_record, verify_release
+from scripts.build_release import _pin, load_candidate_record, verify_release
 from scripts.failure_drill import _Service
 from scripts.release_drill import _create_private, _install_artifact
 
@@ -76,6 +76,10 @@ def measure(args):
     # the published record or claim that release's identity for a new build.
     record = load_candidate_record()
     published = args.sha256 == record["sha256"]
+    if not published:
+        pin = _pin(ROOT / "SIGIL_REV")
+        record = dict(record, sigil_ref=pin["ref"], crates_tree=pin["crates"],
+                      stdlib_tree=pin["stdlib"])
     artifact = verify_release(args.archive, record=dict(record, sha256=args.sha256))
     args.output.mkdir(mode=0o700, parents=True)
     path = args.output / "load-test.json"
@@ -90,7 +94,8 @@ def measure(args):
         state.mkdir()
         service = _Service(
             install["root"], state, auth_file=auth, token=ops, audit_key=secrets.token_hex(32),
-            label="load", settings={"PI_MODEL": MODEL, "PI_THINKING": "disabled"},
+            label="load", settings={"PI_MODEL": MODEL, "PI_THINKING": "disabled",
+                                    "PI_MODEL_IO_PER_COMPILER": str(args.io_slots)},
             endpoint=f"http://{HOST}:{args.port}/v1/messages")
         sampler = threading.Thread(target=sample_processes, args=(service, stop, samples))
         try:
@@ -131,7 +136,8 @@ def measure(args):
                         status = "error" if entry["error"] else "ok"
                         forges[entry["kind"] + "_" + status] += 1
     context = dict(started=started, elapsed_seconds=elapsed, published_archive=published,
-                   artifact=artifact, provider_before=before, provider_after=identity(args.port, args.slots),
+                   io_per_compiler=args.io_slots, artifact=artifact,
+                   provider_before=before, provider_after=identity(args.port, args.slots),
                    source_sha256=sources, process_samples=samples, audit_counts=forges,
                    report_sha256=sha256(path.read_bytes()).hexdigest(), exit_code=result,
                    service_drained=True)
@@ -146,7 +152,8 @@ if __name__ == "__main__":
     parser.add_argument("sha256")
     parser.add_argument("output", type=Path)
     parser.add_argument("--port", type=int, default=18082)
-    parser.add_argument("--slots", type=int, choices=[2, 4], default=2)
+    parser.add_argument("--slots", type=int, choices=[2, 4, 16, 32, 50], default=2)
+    parser.add_argument("--io-slots", type=int, choices=range(1, 17), default=1)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--smoke", choices=[2, 50], type=int)
     mode.add_argument("--approver")

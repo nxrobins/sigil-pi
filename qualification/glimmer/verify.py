@@ -62,6 +62,16 @@ def verify(folder, digest):
     require(ctx["exit_code"] == int(not (report["qualification_eligible"] and result["passed"])),
             "harness exit mismatch")
     problems = list(result["failures"])
+    gpu = None
+    if ctx.get("io_per_compiler", 1) > 1 or service["limits"].get("model_io_per_compiler", 1) > 1:
+        from gpu_evidence import check_gpu
+        require(service["limits"]["model_io_per_compiler"] == ctx["io_per_compiler"] and
+                service["limits"]["model_http_timeout_ms"] == 60000 and
+                service["limits"]["max_tokens"] == 16000 and
+                service["limits"]["max_tokens_per_turn"] == 1000000,
+                "concurrent IO settings mismatch")
+        gpu, contention = check_gpu(folder, ctx)
+        problems.extend(contention)
     try:
         _validate_load_report(folder, artifact_sha256=digest, version=artifact["version"])
     except EvidenceError as error:
@@ -86,7 +96,7 @@ def verify(folder, digest):
             if growth[key] > BOUNDS[bound]:
                 problems.append(f"host and compiler {key} growth exceeds bound")
     return dict(report_sha256=ctx["report_sha256"], artifact_sha256=digest,
-                process_growth=growth, passed=not problems, failures=problems)
+                process_growth=growth, gpu=gpu, passed=not problems, failures=problems)
 
 
 if __name__ == "__main__":
