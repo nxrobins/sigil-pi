@@ -122,6 +122,13 @@ class ProductionSigilMCP:
         # The product never permits benchmark/development execution to bypass
         # the forge certificate gate, even if its parent environment does.
         child_env.pop("SIGIL_ALLOW_UNVERIFIED_CERT", None)
+        # Parallelism comes from independent compiler processes. Avoid
+        # starting a host-sized Rayon pool per child on many-core machines.
+        child_env.setdefault("RAYON_NUM_THREADS", "1")
+        # glibc can otherwise retain the compiler's temporary allocations
+        # in many arenas across requests. Other allocators ignore these.
+        child_env.setdefault("MALLOC_ARENA_MAX", "2")
+        child_env.setdefault("MALLOC_TRIM_THRESHOLD_", "131072")
         # Text mode serves stderr alone. Requests and responses move through
         # the descriptors (_send, _receive), because that is what bounds them.
         proc = subprocess.Popen(

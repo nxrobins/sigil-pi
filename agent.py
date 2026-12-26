@@ -34,6 +34,7 @@ reply's stop_reason, each only when the response carries the field.
 """
 import fcntl
 import collections.abc
+from contextlib import contextmanager
 import hashlib
 import hmac
 import inspect
@@ -1688,6 +1689,42 @@ class PiMemory:
         self._close_pipes()
 
 
+class _TurnQueue:
+    """Admit whole turns FIFO so later token counts cannot starve replies.
+
+    A turn owns a place, never a particular compiler. RuntimePool still
+    chooses a healthy connection for each forge and supervises it separately.
+    """
+
+    def __init__(self, capacity):
+        self.available = capacity
+        self.waiters = collections.deque()
+        self.changed = threading.Condition()
+
+    def acquire(self, deadline):
+        ticket = object()
+        with self.changed:
+            self.waiters.append(ticket)
+            try:
+                while True:
+                    left = None if deadline is None else deadline - time.monotonic()
+                    if left is not None and left <= 0:
+                        raise TimeoutError("turn deadline exceeded waiting for compiler capacity")
+                    if self.available and self.waiters[0] is ticket:
+                        self.available -= 1
+                        return
+                    self.changed.wait(left)
+            finally:
+                self.waiters.remove(ticket)
+                if self.available and self.waiters:
+                    self.changed.notify_all()
+
+    def release(self):
+        with self.changed:
+            self.available += 1
+            self.changed.notify_all()
+
+
 class PiAgent:
     def __init__(self, endpoint, api_key, store, sandbox_root, manifest_path=None,
                  model="claude-sonnet-5", max_tokens=DEFAULT_MAX_TOKENS, mcp=None,
@@ -1797,6 +1834,7 @@ class PiAgent:
         self._locks_guard = threading.Lock()
         # One owner per compiler connection; measure waiting here for telemetry.
         self._forge_lock = threading.BoundedSemaphore(mcp.capacity if isinstance(mcp, RuntimePool) else 1)
+        self._turn_queue = _TurnQueue(mcp.capacity) if isinstance(mcp, RuntimePool) else None
         self._turn_context = threading.local()
         manifest_path = manifest_path or PI_ROOT / "tools" / "manifest.json"
         self.manifest = json.loads(Path(manifest_path).read_text())
@@ -2263,6 +2301,22 @@ class PiAgent:
         reply, _ = self.turn_with_usage(session_id, user_message)
         return reply
 
+    @contextmanager
+    def _turn_capacity(self, deadline):
+        if self._turn_queue is None:
+            yield
+            return
+        started = time.monotonic()
+        try:
+            self._turn_queue.acquire(deadline)
+        finally:
+            # Include expired waiters as well as successful admissions.
+            self._turn_context.forge_queue_wait_ms += (time.monotonic() - started) * 1000
+        try:
+            yield
+        finally:
+            self._turn_queue.release()
+
     def turn_with_usage(self, session_id: str, user_message: str, abort=None,
                         progress=None, *, allowed_tools=None, deadline_monotonic=None,
                         secrets=None, net_allowlist=None, token_budget=None):
@@ -2326,9 +2380,10 @@ class PiAgent:
             previous_budget = getattr(self._turn_context, "token_budget", None)
             self._turn_context.token_budget = token_budget
             try:
-                return self._turn_locked(session_id, user_message, abort, progress,
-                                         allowed_tools=allowed_tools, secrets=secrets,
-                                         net_allowlist=net_allowlist)
+                with self._turn_capacity(deadline_monotonic):
+                    return self._turn_locked(session_id, user_message, abort, progress,
+                                             allowed_tools=allowed_tools, secrets=secrets,
+                                             net_allowlist=net_allowlist)
             except Exception as error:
                 audit_error = _audit_failure_replaced_by(error)
                 if audit_error is None:
