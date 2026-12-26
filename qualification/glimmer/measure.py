@@ -40,10 +40,10 @@ def metadata(port, path):
         conn.close()
 
 
-def identity(port):
+def identity(port, slots):
     model, = metadata(port, "/v1/models")["data"]
     props = metadata(port, "/props")
-    if model["id"] != MODEL or props["total_slots"] != 2:
+    if model["id"] != MODEL or props["total_slots"] != slots:
         raise RuntimeError("unexpected model or slot count")
     return {"model": model["id"], "meta": model["meta"], "slots": props["total_slots"],
             "server": props["build_info"], "port": port}
@@ -64,7 +64,7 @@ def progress(log_path):
 
 
 def measure(args):
-    before = identity(args.port)
+    before = identity(args.port, args.slots)
     harness = ROOT / "scripts/load_test.py"
     files = [Path(__file__).resolve(), harness, ROOT / "qualification/load-v0.5.0/run.py",
              ROOT / "scripts/build_release.py", ROOT / "scripts/release_drill.py",
@@ -131,7 +131,7 @@ def measure(args):
                         status = "error" if entry["error"] else "ok"
                         forges[entry["kind"] + "_" + status] += 1
     context = dict(started=started, elapsed_seconds=elapsed, published_archive=published,
-                   artifact=artifact, provider_before=before, provider_after=identity(args.port),
+                   artifact=artifact, provider_before=before, provider_after=identity(args.port, args.slots),
                    source_sha256=sources, process_samples=samples, audit_counts=forges,
                    report_sha256=sha256(path.read_bytes()).hexdigest(), exit_code=result,
                    service_drained=True)
@@ -146,6 +146,7 @@ if __name__ == "__main__":
     parser.add_argument("sha256")
     parser.add_argument("output", type=Path)
     parser.add_argument("--port", type=int, default=18082)
+    parser.add_argument("--slots", type=int, choices=[2, 4], default=2)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--smoke", choices=[2, 50], type=int)
     mode.add_argument("--approver")
