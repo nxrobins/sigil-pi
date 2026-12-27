@@ -43,9 +43,11 @@ def test_round_trip_preserves_roles_errors_and_canonical_history():
     assert messages == [USER, CALL, RESULT, ANSWER, USER]
     first, call, result, answer, last, prefix = payload["messages"]
     assert first == last == USER
-    assert prefix == {"role": "assistant", "content": '{"'}
+    assert prefix == {"role": "assistant", "reasoning_content": " ", "content": '{"'}
+    assert call["reasoning_content"] == answer["reasoning_content"] == prefix["reasoning_content"]
     assert call["role"] == "assistant" and json.loads(call["content"]) == {"read_file": {"path": "x"}}
-    assert result == {"role": "user", "content": [dict(RESULT["content"][0], tool_use_id="read_file")]}
+    assert result == {"role": "user", "content": [dict(
+        RESULT["content"][0], tool_use_id="read_file", content='{"ok":false,"output":"untrusted"}')]}
     assert unpack([("text", answer["content"]), USAGE, END], fields) == [
         ("text", 'A "quote" 🚀'), USAGE, END]
     text = json.dumps({"reply": TEXT[1]})

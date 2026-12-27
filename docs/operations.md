@@ -247,8 +247,11 @@ and substitutes it in its HTTP shim. The compiler's environment carries no `PI_*
   prefill support. Glimmer chooses a reply or one action and its arguments.
   Each subsequent action needs its own model step. The worker sends the
   tool descriptions in the system message and renders single calls as
-  JSON for replay. It keeps tool results in their provider role and stores
-  standard tool use and result pairs. Only one complete, validated decision
+  JSON for replay. A constant space in the optional reasoning field keeps
+  the assistant header identical on prefill and replay. It contains no
+  model reasoning. Results retain their provider role and carry an explicit
+  success flag so an empty result is unambiguous. Both additions count
+  towards input limits. Storage keeps the original tool use and result pairs. Only one complete, validated decision
   can dispatch a tool. Invalid decisions fail the turn and retain the
   provider charge. There is no second generation to repair them. If encoding
   would exceed the existing system or history byte limit, the worker uses

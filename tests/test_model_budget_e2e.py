@@ -334,12 +334,16 @@ def test_glimmer_tool_roundtrip_through_sigil_and_durable_session(tmp_path):
             assert request == dict(count, max_tokens=100)
             assert "tools" not in request and request["id_slot"] == 0
             assert '"list_dir"' in request["system"] and "read_file" not in request["system"]
-            assert request["messages"][-1] == {"role": "assistant", "content": '{"'}
+            assert request["messages"][-1] == {"role": "assistant", "reasoning_content": " ", "content": '{"'}
         assert len(first["messages"]) == 2
         assert json.loads(second["messages"][1]["content"]) == {"list_dir": {"path": "."}}
-        assert second["messages"][2]["content"][0]["type"] == "tool_result"
+        output = second["messages"][2]["content"][0]
+        assert output["type"] == "tool_result"
+        assert json.loads(output["content"]) == {"ok": True, "output": ""}
         history = seen["agent"].store.load(_internal_session("a", "same-external-name"))
+        assert all("reasoning_content" not in msg for msg in history)
         _, call, result, reply = [msg["content"] for msg in history]
+        assert result[0]["content"] == ""
         assert call[0]["type"] == "tool_use" and call[0]["name"] == "list_dir"
         assert result[0]["tool_use_id"] == call[0]["id"] != "list_dir"
         assert not result[0].get("is_error")
