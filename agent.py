@@ -56,6 +56,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import glimmer_tools
 import toolchain
 from runtime_client import RuntimePool
 from model_io import ModelIoPool
@@ -2564,8 +2565,13 @@ class PiAgent:
                     system="\n\n".join(
                         p for p in (self.system_prompt, remembered) if p),
                     tools=self.tool_specs(allowed_tools))
+                decision_fields = glimmer_tools.prepare(
+                    payload, getattr(self._turn_context, "llama_slot", None),
+                    max_history_bytes=self.max_history_bytes, max_system_bytes=MAX_SYSTEM_BYTES)
                 try:
                     blocks = self._reply(payload, session=session_id)
+                    if decision_fields is not None:
+                        blocks = glimmer_tools.unpack(blocks, decision_fields)
                 except Exception as error:
                     # A rejected reply or budget reconciliation still spent
                     # the tokens on its validated provider receipt.

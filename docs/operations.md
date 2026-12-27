@@ -240,6 +240,20 @@ and substitutes it in its HTTP shim. The compiler's environment carries no `PI_*
   Slot reuse is a prompt processing optimization. Authorization, session
   isolation and billing continue to use the original tenant and transcript.
   Leave it off for other providers.
+  With the exact model alias `Muse-Glimmer-1.5-30B-Q8_0.gguf`,
+  `PI_THINKING=disabled` and only local read tools advertised
+  (`read_file`, `list_dir`, `list_tree`, `grep_file`, `grep_tree`), this
+  also selects compact JSON decisions. Use llama.cpp b13562 with assistant
+  prefill support. Glimmer chooses a reply or one action and its arguments.
+  Each subsequent action needs its own model step. The worker sends the
+  tool descriptions in the system message and renders single calls as
+  JSON for replay. It keeps tool results in their provider role and stores
+  standard tool use and result pairs. Only one complete, validated decision
+  can dispatch a tool. Invalid decisions fail the turn and retain the
+  provider charge. There is no second generation to repair them. If encoding
+  would exceed the existing system or history byte limit, the worker uses
+  the native format before token counting and generation. Turning
+  off slot routing restores native Messages for this model.
 - `PI_MODEL_HTTP_TIMEOUT_MS` (default and maximum `60000`) is SIGIL's total deadline for
   one provider HTTP request, including headers and the complete body, capped by the turn's
   remaining time. It applies to counting and generation. The runtime must advertise

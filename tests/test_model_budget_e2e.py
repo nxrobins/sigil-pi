@@ -13,6 +13,7 @@ from urllib.request import Request, urlopen
 
 from agent import AuditLog, PiAgent, SessionStore, verify_audit_dir
 from conftest import MCP_BIN, needs_toolchain
+from glimmer_tools import MODEL as GLIMMER
 from product_main import build_runtime
 from product_service import (AuthRegistry, DurableQuotaStore, ProductDataManager,
     ProductScheduleStore, ProductService, ProductScheduler, SessionOperationLocks, serve_product,
@@ -21,14 +22,15 @@ from product_service import (AuthRegistry, DurableQuotaStore, ProductDataManager
 
 @contextmanager
 def running(tmp_path, *, delay=0, count=40, limit=10000, retries=0, http_ms=6000,
-            response_usage=None, drop=False, respond=None, io_slots=1, llama_slots=0):
+            response_usage=None, drop=False, respond=None, io_slots=1, llama_slots=0,
+            model='test-model', thinking='adaptive'):
     needs_toolchain()
     seen = {'active': 0, 'peak': 0, 'calls': 0, 'counts': 0, 'requests': [], 'count_requests': [], 'started': threading.Event()}
     lock = threading.Lock()
     class Provider(BaseHTTPRequestHandler):
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
-            assert body['model'] == 'test-model'
+            assert body['model'] == model
             assert self.headers['x-api-key'] == 'provider-test-key'
             if self.path.endswith('/count_tokens'):
                 with lock:
@@ -75,7 +77,7 @@ def running(tmp_path, *, delay=0, count=40, limit=10000, retries=0, http_ms=6000
         with build_runtime(MCP_BIN, 20, lambda _: None, pool_size=2 // io_slots, io_slots=io_slots) as runtime:
             agent = PiAgent(f'http://127.0.0.1:{provider.server_port}/v1/messages', 'provider-test-key',
                 store=SessionStore(tmp_path/'sessions'), sandbox_root=tmp_path/'sandboxes',
-                mcp=runtime, model='test-model', max_tokens=100, http_timeout_ms=http_ms,
+                mcp=runtime, model=model, thinking=thinking, max_tokens=100, http_timeout_ms=http_ms,
                 llm_retries=retries, llama_slots=llama_slots, audit=AuditLog(tmp_path/'audit', key=audit_key, strict=True))
             agent._sleep = lambda _: None
             auth = AuthRegistry([{'sha256': hashlib.sha256((tenant*32).encode()).hexdigest(),
@@ -312,3 +314,58 @@ def test_dedicated_slots_follow_internal_session_across_counts_retries_and_turns
         assert [len(r['messages']) for r in seen['requests']] == [1, 1, 1, 3, 3]
         assert quota.tenant_usage('a')['tokens_today'] == 1164 + 90
         assert quota.tenant_usage('b')['tokens_today'] == 90
+
+
+def test_glimmer_tool_roundtrip_through_sigil_and_durable_session(tmp_path):
+    def answer(body, sequence):
+        decision = {"list_dir": {"path": "."}} if sequence == 1 else {"reply": "done"}
+        return {"content": [{"type": "text", "text": json.dumps(decision)}],
+                "stop_reason": "end_turn", "usage": {"input_tokens": 40, "output_tokens": 5}}
+
+    with running(tmp_path, respond=answer, model=GLIMMER, thinking="disabled",
+                 io_slots=2, llama_slots=2) as (chat, quota, seen):
+        status, body = chat()
+        assert status == 200 and body["reply"] == "done"
+        assert seen["calls"] == seen["counts"] == 2
+        assert quota.tenant_usage("a")["tokens_today"] == 90
+        assert seen["service"].metrics.snapshot()["tool_calls_total"] == 1
+        first, second = seen["requests"]
+        for request, count in zip(seen["requests"], seen["count_requests"], strict=True):
+            assert request == dict(count, max_tokens=100)
+            assert "tools" not in request and request["id_slot"] == 0
+            assert '"list_dir"' in request["system"] and "read_file" not in request["system"]
+            assert request["messages"][-1] == {"role": "assistant", "content": '{"'}
+        assert len(first["messages"]) == 2
+        assert json.loads(second["messages"][1]["content"]) == {"list_dir": {"path": "."}}
+        assert second["messages"][2]["content"][0]["type"] == "tool_result"
+        history = seen["agent"].store.load(_internal_session("a", "same-external-name"))
+        _, call, result, reply = [msg["content"] for msg in history]
+        assert call[0]["type"] == "tool_use" and call[0]["name"] == "list_dir"
+        assert result[0]["tool_use_id"] == call[0]["id"] != "list_dir"
+        assert not result[0].get("is_error")
+        assert reply == [{"type": "text", "text": "done"}]
+        events = [json.loads(line) for path in (tmp_path/"audit").glob("*.jsonl")
+                  for line in path.read_text().splitlines()]
+        assert sum(event.get("kind", "").startswith("tool:") for event in events) == 1
+
+
+@pytest.mark.parametrize("decision,stop", [
+    ('{"list_dir":{"path":"."}}', "max_tokens"),
+    ('{"read_file":{"path":"x"}}', "end_turn"),
+    ('{"list_dir":{"path":"."},"reply":"OK"}', "end_turn"),
+])
+def test_invalid_glimmer_decision_never_runs_a_tool_or_loses_usage(tmp_path, decision, stop):
+    def answer(body, sequence):
+        return {"content": [{"type": "text", "text": decision}], "stop_reason": stop,
+                "usage": {"input_tokens": 40, "output_tokens": 5, "cache_read_input_tokens": 4}}
+
+    with running(tmp_path, respond=answer, model=GLIMMER, thinking="disabled",
+                 io_slots=2, llama_slots=2) as (chat, quota, seen):
+        assert chat()[0] == 502
+        assert seen["calls"] == seen["counts"] == 1
+        assert quota.tenant_usage("a")["tokens_today"] == 49
+        metrics = seen["service"].metrics.snapshot()
+        assert (metrics["input_tokens_total"], metrics["output_tokens_total"]) == (44, 5)
+        assert metrics["tool_calls_total"] == 0
+        history = seen["agent"].store.load(_internal_session("a", "same-external-name"))
+        assert history == [{"role": "user", "content": "hello"}]

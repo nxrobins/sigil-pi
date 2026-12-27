@@ -29,6 +29,7 @@ APP_FILES = (
     "runtime_client.py",
     "model_io.py",
     "provider_admission.py",
+    "glimmer_tools.py",
     "sigil_compose.py",
     "state_tool.py",
     "toolchain.py",

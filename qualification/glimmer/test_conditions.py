@@ -62,6 +62,16 @@ class Comparison(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "provider args"):
             compare_conditions(self.folder, BASE, no_cache_idle_slots=True)
 
+    def test_timings_require_matching_prefill_and_decode(self):
+        log = self.folder / "provider.log"
+        log.write_text(
+            "0.03.000.000 I slot print_timing: id 1 | task 1 | prompt eval time = 10 ms / 20 tokens\n"
+            "0.04.000.000 I slot print_timing: id 2 | task 2 | prompt eval time = 40 ms / 70 tokens\n"
+            "0.06.000.000 I slot print_timing: id 1 | task 1 |    eval time = 80.14 ms / 8 tokens\n"
+            "0.08.000.000 I slot print_timing: id 3 | task 3 |    eval time = 70 ms / 80 tokens\n")
+        self.assertEqual(summarize(log)["timed_by_output_tokens"], {
+            "0-9": dict(samples=1, median_output_tokens=8, median_prefill_ms=10, median_decode_ms=80.14)})
+
     def test_slot_log_records_the_actual_assignment(self):
         log = self.folder / "provider.log"
         log.write_text(

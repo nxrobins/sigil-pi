@@ -78,6 +78,22 @@ to the verification command. This also checks the provider arguments,
 runtime pin, topology, harness identity, forecast and every earlier setting.
 The only additional service setting must be the verified llama.cpp slot count.
 
+For the compact tool comparison use
+`--baseline docs/evidence/load-runs/glimmer-provider-20261227/full` instead.
+Keep the archived isolation fixture and `--affinity`. The reference hour
+already sets the same 50 slots. All 33 limits must match.
+
+To measure the model decision alone, use a separate diagnostic instance
+with the same options on port 18082. From the checkout with the pinned
+SIGIL compiler available, run
+`python3 qualification/glimmer/probe_tools.py`. It alternates the order of
+native and compact requests and checks tool names, arguments, a plain reply
+and count receipts. Wall time covers generation and SIGIL parsing, excluding
+the count preflight. This probe makes no tool dispatches. Never run it on
+the server reserved for a qualification hour. The timing summarizer groups
+complete provider timings by generated token count, independent of the
+profile. It excludes cancellations without a matching timing pair.
+
 For the separate-slot run without idle copies, add `--no-cache-idle-slots`
 to both `isolate.py` and the `verify.py --baseline` command. Keep the
 `measure.py` command identical. This disables saving every idle slot to
