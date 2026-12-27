@@ -193,8 +193,10 @@ same request ID correlates logs but does not deduplicate work.
 Authenticated `GET` requests are read-only and may be retried. A `429` response is rejected
 before the requested operation begins and may be retried after its `Retry-After` delay. Other
 stable 4xx responses require the caller or its authorization/configuration to change. The host
-retries only the model-provider call, only for transient `429`/5xx failures, and only within
-the configured bounded retry budget; tool mutations and whole chat turns are never
+retries generation calls only for transient `429`/5xx failures, `408` responses or
+transport failures.
+The retry budget, remaining time, token quota and available provider capacity
+can each prevent replay. Tool mutations and whole chat turns are never
 automatically replayed.
 
 Cancellation is deadline-based in v1. The pinned runtime protocol has no cancel operation, so
@@ -290,7 +292,9 @@ All require `ops:read`.
   prefix, lowercased (for example `turn_deadline_seconds`, `tokens_per_day`). It never
   contains a secret, a credential, a path, the fetch allowlist or the system prompt. Chat
   responses expose per-turn queue duration in `Server-Timing` and integer
-  tool/retry counts in `X-Sigil-Tool-Calls` and `X-Sigil-Retries`.
+  tool/retry counts in `X-Sigil-Tool-Calls` and `X-Sigil-Retries`. Queue duration
+  includes provider admission. Only generation retries dispatched to the
+  forge count toward the retry total.
   Process-level quota totals cover daily tokens, storage, audit bytes, active leases, and
   reservations without tenant labels.
   It also reports automatic signed-audit verification checks, failures, last status, and

@@ -21,7 +21,7 @@ from product_service import (AuthRegistry, DurableQuotaStore, ProductDataManager
 
 @contextmanager
 def running(tmp_path, *, delay=0, count=40, limit=10000, retries=0, http_ms=6000,
-            response_usage=None, drop=False, respond=None, io_slots=1):
+            response_usage=None, drop=False, respond=None, io_slots=1, llama_slots=0):
     needs_toolchain()
     seen = {'active': 0, 'peak': 0, 'calls': 0, 'counts': 0, 'requests': [], 'count_requests': [], 'started': threading.Event()}
     lock = threading.Lock()
@@ -46,7 +46,8 @@ def running(tmp_path, *, delay=0, count=40, limit=10000, retries=0, http_ms=6000
                 time.sleep(delay(body) if callable(delay) else delay)
                 with lock:
                     seen['active'] -= 1
-                if drop:
+                should_drop = drop(sequence) if callable(drop) else drop
+                if should_drop:
                     self.close_connection = True
                     return
                 answer = {'id': 'test', 'type': 'message', 'role': 'assistant',
@@ -75,7 +76,7 @@ def running(tmp_path, *, delay=0, count=40, limit=10000, retries=0, http_ms=6000
             agent = PiAgent(f'http://127.0.0.1:{provider.server_port}/v1/messages', 'provider-test-key',
                 store=SessionStore(tmp_path/'sessions'), sandbox_root=tmp_path/'sandboxes',
                 mcp=runtime, model='test-model', max_tokens=100, http_timeout_ms=http_ms,
-                llm_retries=retries, audit=AuditLog(tmp_path/'audit', key=audit_key, strict=True))
+                llm_retries=retries, llama_slots=llama_slots, audit=AuditLog(tmp_path/'audit', key=audit_key, strict=True))
             agent._sleep = lambda _: None
             auth = AuthRegistry([{'sha256': hashlib.sha256((tenant*32).encode()).hexdigest(),
                 'principal': tenant, 'tenant': tenant, 'scopes': ['chat', 'schedules:write'], 'tools': ['list_dir']}
@@ -121,6 +122,7 @@ def test_slow_model_calls_overlap_through_real_sigil_and_http(tmp_path, io_slots
             results = list(threads.map(chat, ['a', 'b']))
         assert [status for status, _ in results] == [200, 200], results
         assert seen['peak'] == 2
+        assert all('id_slot' not in r for r in seen['requests'] + seen['count_requests'])
         assert seen['calls'] == seen['counts'] == 2
         assert quota.tenant_usage('a')['tokens_today'] == 45
         assert quota.tenant_usage('b')['tokens_today'] == 45
@@ -276,3 +278,37 @@ def test_killing_the_whole_compiler_pool_recovers_on_the_next_turn(tmp_path):
         assert chat()[0] == 200
         assert runtime.generation == 4 and runtime.is_healthy
         assert seen['calls'] == 1 and quota.tenant_usage('a')['tokens_today'] == 45
+
+
+def test_replay_and_recovery_through_multiplexed_sigil(tmp_path):
+    with running(tmp_path, io_slots=2, retries=2,
+                 drop=lambda sequence: sequence <= 2) as (chat, quota, seen):
+        assert chat()[0] == 200
+        assert seen['counts'] == 1 and seen['calls'] == 3
+        assert quota.tenant_usage('a')['tokens_today'] == 2 * 1164 + 45
+        assert seen['service'].metrics.snapshot()['retries_total'] == 2
+        assert chat('b')[0] == 200
+        assert seen['counts'] == 2 and seen['calls'] == 4
+        assert quota.tenant_usage('b')['tokens_today'] == 45
+
+
+def test_shared_retry_budget_bounds_sustained_outage_through_sigil(tmp_path):
+    with running(tmp_path, io_slots=2, retries=2, drop=True) as (chat, quota, seen):
+        assert chat()[0] == 502
+        assert chat('b')[0] == 502
+        assert seen['counts'] == 2 and seen['calls'] == 4
+        assert seen['service'].metrics.snapshot()['retries_total'] == 2
+        assert quota.tenant_usage('a')['tokens_today'] == 3 * 1164
+        assert quota.tenant_usage('b')['tokens_today'] == 1164
+
+
+def test_dedicated_slots_follow_internal_session_across_counts_retries_and_turns(tmp_path):
+    with running(tmp_path, io_slots=2, llama_slots=2, retries=2,
+                 drop=lambda sequence: sequence == 1) as (chat, quota, seen):
+        for tenant in 'abba':
+            assert chat(tenant)[0] == 200
+        assert [r['id_slot'] for r in seen['count_requests']] == [0, 1, 1, 0]
+        assert [r['id_slot'] for r in seen['requests']] == [0, 0, 1, 1, 0]
+        assert [len(r['messages']) for r in seen['requests']] == [1, 1, 1, 3, 3]
+        assert quota.tenant_usage('a')['tokens_today'] == 1164 + 90
+        assert quota.tenant_usage('b')['tokens_today'] == 90

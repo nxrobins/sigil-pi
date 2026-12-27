@@ -28,6 +28,7 @@ APP_FILES = (
     "product_service.py",
     "runtime_client.py",
     "model_io.py",
+    "provider_admission.py",
     "sigil_compose.py",
     "state_tool.py",
     "toolchain.py",

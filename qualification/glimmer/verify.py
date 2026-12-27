@@ -99,11 +99,45 @@ def verify(folder, digest):
                 process_growth=growth, gpu=gpu, passed=not problems, failures=problems)
 
 
+def compare_conditions(folder, baseline):
+    """Require the same hour, harness, limits, and provider with explicit slot routing."""
+    def read(directory, name):
+        return json.loads((directory / name).read_text())
+
+    before, after = (read(d, "load-test.json") for d in (baseline, folder))
+    require(before["planned_duration_seconds"] == 3600
+            and before["topology"]["offered_concurrency"] == 50, "wrong baseline")
+    for key in ("bounds", "topology", "forecast", "planned_duration_seconds",
+                "percentile_method", "request_timeout_seconds", "schema_version"):
+        require(before[key] == after[key], f"changed {key}")
+
+    old, new = (read(d, "run-context.json") for d in (baseline, folder))
+    require(sha256((baseline / "load-test.json").read_bytes()).hexdigest()
+            == old["report_sha256"], "baseline report digest")
+    for key in ("provider_before", "provider_after", "io_per_compiler"):
+        require(old[key] == new[key], f"changed {key}")
+    harness = "scripts/load_test.py"
+    require(old["source_sha256"][harness] == new["source_sha256"][harness], "changed harness")
+    require(old["artifact"]["sigil_ref"] == new["artifact"]["sigil_ref"], "changed runtime")
+    left, right = (read(d, "instance.json") for d in (baseline, folder))
+    for key in ("server_sha256", "weights_sha256", "args", "fixture_sha256"):
+        require(left[key] == right[key], f"changed provider {key}")
+    expected = before["service_configuration"]
+    count = len(expected["limits"])
+    expected["limits"]["llama_slots"] = new["provider_before"]["slots"]
+    require(expected == after["service_configuration"], "changed service limits or routing")
+    return dict(baseline_sha256=old["report_sha256"], matched_limits=count,
+                llama_slots=expected["limits"]["llama_slots"])
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("sha256")
+    parser.add_argument("--baseline", type=Path, help="prior concurrent hour without slot routing")
     args = parser.parse_args()
     verdict = verify(args.folder, args.sha256)
+    if args.baseline:
+        verdict["conditions"] = compare_conditions(args.folder, args.baseline)
     print(json.dumps(verdict, indent=2))
     sys.exit(0 if verdict["passed"] else 1)

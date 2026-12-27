@@ -594,6 +594,7 @@ REPORTED = {
     "PI_MAX_TOKENS": ("max_tokens", "1001", 1001),
     "PI_MAX_TOKENS_PER_TURN": ("max_tokens_per_turn", "2000000", 2000000),
     "PI_COMPILER_POOL_SIZE": ("compiler_pool_size", "2", 2),
+    "PI_LLAMA_SLOTS": ("llama_slots", "5", 5),
     "PI_MODEL_IO_PER_COMPILER": ("model_io_per_compiler", "3", 3),
     "PI_MODEL_HTTP_TIMEOUT_MS": ("model_http_timeout_ms", "59000", 59000),
     "PI_THINKING": ("thinking", "disabled", "disabled"),
@@ -708,6 +709,7 @@ def test_each_reported_setting_is_the_value_its_component_received(
         "max_tokens": agent["max_tokens"],
         "max_tokens_per_turn": service.max_tokens_per_turn,
         "compiler_pool_size": getattr(agent["mcp"], "capacity", 1),
+        "llama_slots": agent["llama_slots"],
         "model_io_per_compiler": getattr(agent["mcp"], "io_slots", 1),
         "model_http_timeout_ms": agent["http_timeout_ms"],
         "thinking": agent["thinking"],
@@ -807,6 +809,9 @@ def test_no_secret_or_path_reaches_either_metrics_form(tmp_path, monkeypatch):
     ("PI_MAX_SCHEDULE_BYTES_PER_TENANT", "0"),
     ("PI_MAX_EXPORT_BYTES", "0"),
     ("PI_LLM_RETRIES", "two"),
+    ("PI_LLAMA_SLOTS", "-1"),
+    ("PI_LLAMA_SLOTS", "65"),
+    ("PI_LLAMA_SLOTS", "4"),  # requires concurrent I/O
     ("PI_REQUEST_DEADLINE_SECONDS", "0"),
     ("PI_MAX_CONNECTIONS", "-1"),
     # Refused in product mode, which takes each tenant's from the auth file

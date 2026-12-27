@@ -1,0 +1,58 @@
+"""Exercise the fixed-limit comparison without a provider or a running service."""
+
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from summarize_provider import summarize
+from verify import compare_conditions
+
+BASE = Path(__file__).resolve().parents[2] / "docs/evidence/load-runs/glimmer-concurrent-20261227/full"
+
+
+class Comparison(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.folder = Path(work.name)
+        for name in ("run-context.json", "instance.json", "load-test.json"):
+            (self.folder / name).write_bytes((BASE / name).read_bytes())
+        self.report = self.folder / "load-test.json"
+        self.data = json.loads(self.report.read_bytes())
+        self.limits = self.data["service_configuration"]["limits"]
+        self.limits["llama_slots"] = 50
+        self.report.write_text(json.dumps(self.data))
+
+    def test_only_the_physical_slot_count_may_be_added(self):
+        result = compare_conditions(self.folder, BASE)
+        self.assertEqual(result["matched_limits"], 32)
+        for key, value in (("llama_slots", 49), ("llm_retries", 3),
+                           ("model_http_timeout_ms", 60001), ("max_tokens_per_turn", 1000001)):
+            with self.subTest(key=key):
+                old = self.limits[key]
+                self.limits[key] = value
+                self.report.write_text(json.dumps(self.data))
+                with self.assertRaisesRegex(ValueError, "service limits"):
+                    compare_conditions(self.folder, BASE)
+                self.limits[key] = old
+
+    def test_changed_provider_options(self):
+        path = self.folder / "instance.json"
+        instance = json.loads(path.read_bytes())
+        instance["args"].append("--swa-full")
+        path.write_text(json.dumps(instance))
+        with self.assertRaisesRegex(ValueError, "provider args"):
+            compare_conditions(self.folder, BASE)
+
+    def test_slot_log_records_the_actual_assignment(self):
+        log = self.folder / "provider.log"
+        log.write_text(
+            "0.10.031.564 I slot       select: id 43 | task -1 | selected slot by id (43)\n"
+            "0.13.007.602 I slot       select: id  1 | task -1 | selected slot by id (43)\n")
+        self.assertEqual(summarize(log)["totals"], {"explicit_slot_selections": 2,
+                                                    "slot_mismatches": 1})
+
+
+if __name__ == "__main__":
+    unittest.main()

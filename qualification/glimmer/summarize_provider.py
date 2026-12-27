@@ -32,6 +32,10 @@ def summarize(path):
         if event := re.search(r"prompt eval time =.*?ms /\s*(\d+) tokens", line):
             prompt_sizes[start].append(int(event[1]))
             counts["reported_prompt_timings"] += 1
+        if event := re.search(r"select: id\s+(\d+) .*selected slot by id \((\d+)\)", line):
+            counts["explicit_slot_selections"] += 1
+            if event[1] != event[2]:
+                counts["slot_mismatches"] += 1
         if "removing oldest entry" in line:
             counts["cache_evictions"] += 1
         if "stop processing:" in line:

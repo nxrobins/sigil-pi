@@ -236,6 +236,9 @@ def run():
     io_slots = _positive_env_int("PI_MODEL_IO_PER_COMPILER", 1)
     if io_slots > 16 or io_slots * pool_size > 64:
         raise ConfigError("PI_MODEL_IO_PER_COMPILER allows up to 16 per compiler and 64 total")
+    llama_slots = _env_int("PI_LLAMA_SLOTS", 0)
+    if not 0 <= llama_slots <= 64 or (llama_slots and io_slots == 1):
+        raise ConfigError("PI_LLAMA_SLOTS must be 0 or 1..64 with PI_MODEL_IO_PER_COMPILER > 1")
     http_timeout_ms = _positive_env_int("PI_MODEL_HTTP_TIMEOUT_MS", 60_000)
     if http_timeout_ms > 60_000:
         raise ConfigError("PI_MODEL_HTTP_TIMEOUT_MS must not exceed 60000")
@@ -298,6 +301,7 @@ def run():
         "max_tokens_per_turn": max_turn_tokens,
         "compiler_pool_size": pool_size,
         "model_io_per_compiler": io_slots,
+        "llama_slots": llama_slots,
         "model_http_timeout_ms": http_timeout_ms,
         "thinking": thinking,
         "llm_retries": llm_retries,
@@ -380,6 +384,7 @@ def run():
                 max_tokens=max_tokens,
                 thinking=thinking,
                 http_timeout_ms=http_timeout_ms,
+                llama_slots=llama_slots,
                 # None deployment-wide: each turn is given its principal's,
                 # and a principal's turn never falls back to these (F-09).
                 secrets={},

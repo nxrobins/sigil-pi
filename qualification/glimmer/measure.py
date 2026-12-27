@@ -92,10 +92,13 @@ def measure(args):
         ops, auth, clients = credentials(work)
         state = work / "state"
         state.mkdir()
+        settings = {"PI_MODEL": MODEL, "PI_THINKING": "disabled",
+                    "PI_MODEL_IO_PER_COMPILER": str(args.io_slots)}
+        if args.affinity:
+            settings["PI_LLAMA_SLOTS"] = str(before["slots"])
         service = _Service(
             install["root"], state, auth_file=auth, token=ops, audit_key=secrets.token_hex(32),
-            label="load", settings={"PI_MODEL": MODEL, "PI_THINKING": "disabled",
-                                    "PI_MODEL_IO_PER_COMPILER": str(args.io_slots)},
+            label="load", settings=settings,
             endpoint=f"http://{HOST}:{args.port}/v1/messages")
         sampler = threading.Thread(target=sample_processes, args=(service, stop, samples))
         try:
@@ -162,6 +165,7 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--port", type=int, default=18082)
     parser.add_argument("--slots", type=int, choices=[2, 4, 16, 32, 50], default=2)
+    parser.add_argument("--affinity", action="store_true", help="use the dedicated llama.cpp slots")
     parser.add_argument("--io-slots", type=int, choices=range(1, 17), default=1)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--smoke", choices=[2, 50], type=int)

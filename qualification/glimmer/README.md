@@ -49,15 +49,24 @@ fixture only. An unrelated process could start and exit between samples.
 Wait for `Ready`. The following commands use the `run_load` function below.
 Supply the forecast approver's name as `APPROVER`. Use a fresh server for
 the hour to avoid carrying over the smoke test's prompt cache.
+For provider admission runs, `--affinity` configures `PI_LLAMA_SLOTS` from
+the verified slot count. The server must support explicit `id_slot` on
+Messages. Omit this switch when reproducing the earlier concurrent baseline.
 
 ```sh
-run_load /results/full --slots 50 --io-slots 13 --approver "$APPROVER"
+run_load /results/full --slots 50 --io-slots 13 --affinity --approver "$APPROVER"
 # Allow the monitor to capture a sample beyond the end of the run.
 sleep 5
 touch "$GPU_DIR/stop"
 python3 qualification/glimmer/gpu_evidence.py "$GPU_DIR" "$OUTPUT_DIR/full"
 PYTHONHASHSEED=0 python3 qualification/glimmer/verify.py "$OUTPUT_DIR/full" "$DIGEST"
 ```
+
+For the comparison, append
+`--baseline docs/evidence/load-runs/glimmer-concurrent-20261227/full`
+to the verification command. This also checks the provider arguments,
+runtime pin, topology, harness identity, forecast and every earlier setting.
+The only additional service setting must be the verified llama.cpp slot count.
 
 The fixed Python hash seed makes the first failure reported by the repository
 readiness check reproducible when both profiles fail. The driver computes
@@ -66,6 +75,7 @@ aggregate timings without copying any prompt text, run
 
 ```sh
 python3 qualification/glimmer/test_gpu_evidence.py
+python3 qualification/glimmer/test_conditions.py
 python3 qualification/glimmer/summarize_provider.py "$GPU_DIR/provider.log"
 ```
 
