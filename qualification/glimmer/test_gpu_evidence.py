@@ -43,7 +43,7 @@ class IsolationTests(unittest.TestCase):
 
     def test_changed_counter_detected_without_reported_contention(self):
         self.rows[-3]["peer_metal"]["42"][0] += 1
-        self.assertIn("another model client joined, left or used Metal", self.verdict())
+        self.assertIn("another tracked client joined, left or used Metal", self.verdict())
 
     def test_system_metal_activity_is_also_reported(self):
         self.rows[-3]["system_metal_kib"]["43"] = 1200000

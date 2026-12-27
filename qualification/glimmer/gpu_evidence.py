@@ -48,7 +48,7 @@ def check_gpu(folder, context):
         failures.append("incomplete GPU sampling or provider restart")
     collisions = sum(bool(r["competing"] or r["other_peak_kib"] >= 1024**2) for r in rows)
     if collisions:
-        failures.append(f"competing inference in {collisions} GPU samples")
+        failures.append(f"competing GPU activity in {collisions} samples")
     active = [r for r in running if start <= r["ts"] <= end]
     summary = dict(samples=len(active), competing_samples=collisions,
                    peak_gpu_bytes=max((r["gpu_bytes"] for r in active), default=0),
@@ -71,7 +71,7 @@ def check_gpu(folder, context):
             failures.append("no continuous Metal accounting for standby server")
         changes = sum(r["peer_metal"] != peers for r in rows)
         if changes:
-            failures.append("another model client joined, left or used Metal")
+            failures.append("another tracked client joined, left or used Metal")
         own = [r["provider_metal"] for r in active]
         if (len(own) < 2 or not all(own) or own[-1][1] <= own[0][1]
                 or any(b[1] < a[1] for a, b in zip(own, own[1:]))):

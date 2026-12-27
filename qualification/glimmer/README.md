@@ -56,7 +56,17 @@ run_load /results/full --slots 50 --io-slots 13 --approver "$APPROVER"
 sleep 5
 touch "$GPU_DIR/stop"
 python3 qualification/glimmer/gpu_evidence.py "$GPU_DIR" "$OUTPUT_DIR/full"
-python3 qualification/glimmer/verify.py "$OUTPUT_DIR/full" "$DIGEST"
+PYTHONHASHSEED=0 python3 qualification/glimmer/verify.py "$OUTPUT_DIR/full" "$DIGEST"
+```
+
+The fixed Python hash seed makes the first failure reported by the repository
+readiness check reproducible when both profiles fail. The driver computes
+all failures independently. To check the isolation logic or generate
+aggregate timings without copying any prompt text, run
+
+```sh
+python3 qualification/glimmer/test_gpu_evidence.py
+python3 qualification/glimmer/summarize_provider.py "$GPU_DIR/provider.log"
 ```
 
 Always signal `stop` after the run, including a failing run. The monitor
