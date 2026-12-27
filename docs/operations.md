@@ -214,9 +214,11 @@ and substitutes it in its HTTP shim. The compiler's environment carries no `PI_*
   tools and parsing. Each worker starts with up to eight simultaneous
   generations to stagger cold prompts. Each successful generation opens
   another place until the first overload or the transport ceiling.
-  An overload (429, 503, 529 or a transient failure after
-  at least 90% of the configured HTTP timeout) reduces the current generation window to
-  three quarters, rounded down with a minimum of one. Outstanding requests
+  An explicit overload response (429, 503 or 529) reduces the generation
+  window to three quarters, rounded down with a minimum of one. When
+  `PI_LLAMA_SLOTS` is off, a transient failure after at least 90% of the
+  configured HTTP timeout also triggers this reduction. A slow generation
+  on a dedicated slot leaves the other slots available. Outstanding requests
   from the same burst cannot reduce it again. A window of successful calls
   restores one place at a time up to the original ceiling. Queue time includes
   this wait, even on expiry. The turn deadline continues to run.

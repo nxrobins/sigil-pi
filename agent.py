@@ -2054,11 +2054,12 @@ class PiAgent:
                 code = _llm_error_code(err)
                 transient = _llm_error_is_transient(code)
                 if permit is not None:
-                    # SIGIL maps both a fast broken connection and an HTTP
-                    # timeout to 502. Only the latter signals slow service.
-                    # A grant clipped to the last seconds of the caller's
-                    # turn is not evidence that the provider was slow.
-                    slow = (self.http_timeout_ms is not None and
+                    # SIGIL uses 502 for both broken connections and timeouts.
+                    # Infer overload only near a full grant on shared capacity.
+                    # A slow decode on a dedicated slot need not strand other
+                    # slots or force tool continuations into a second queue.
+                    dedicated = getattr(self._turn_context, "llama_slot", None) is not None
+                    slow = (not dedicated and self.http_timeout_ms is not None and
                             elapsed * 1000 >= 0.9 * self.http_timeout_ms)
                     permit.overloaded = transient and (code in (429, 503, 529) or slow)
             finally:

@@ -251,3 +251,27 @@ def test_backoff_overrun_cannot_dispatch_a_late_retry(agent, monkeypatch):
         agent._llm({})
     assert calls == [0]
     assert not getattr(agent._turn_context, "retries", 0)
+
+
+@pytest.mark.parametrize("code,expected", [(502, 8), (429, 6), (503, 6), (529, 6)])
+def test_dedicated_slots_back_off_only_on_explicit_overload(agent, monkeypatch, code, expected):
+    agent._turn_queue = _TurnQueue(52, 50)
+    clock = [0.]
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    context = agent._turn_context
+    context.forge_queue_wait_ms = 0
+    context.deadline = 120
+    agent._sleep = lambda _: pytest.fail("late retry")
+
+    def fail(*args, **kwargs):
+        clock[0] += 60
+        return None, f"tool returned error ({code})"
+
+    agent._forge = fail
+    with agent._turn_capacity(context.deadline, "first"):
+        assert context.llama_slot == 0
+        with pytest.raises(RuntimeError, match=str(code)):
+            agent._llm({})
+    assert agent._provider.limit == expected
+    assert not getattr(context, "retries", 0)
+    assert agent._provider.active == 0
