@@ -172,6 +172,10 @@ def run(args, samples, log):
         "--threads-http", "64"]
     if not args.sliding:
         options.append("--swa-full")
+    if args.no_cache_idle_slots:
+        # Each session already owns a separate persistent KV slot. Avoid
+        # copying every idle slot to the RAM prompt cache on new arrivals.
+        options.append("--no-cache-idle-slots")
     with subprocess.Popen([str(args.server), "-m", str(args.model), *options],
                           stdout=log, stderr=subprocess.STDOUT) as proc:
         try:
@@ -215,9 +219,13 @@ def main():
     parser.add_argument("--sliding", action="store_true",
                         help="native sliding-window allocation with a 20-minute quiet check")
     parser.add_argument("--split", action="store_true")
+    parser.add_argument("--no-cache-idle-slots", action="store_true",
+                        help="leave idle sessions in their separate KV slots")
     parser.add_argument("--context", type=int, default=131072)
     parser.add_argument("--max-seconds", type=int, default=7200)
     args = parser.parse_args()
+    if args.no_cache_idle_slots and not args.sliding:
+        parser.error("--no-cache-idle-slots needs the separate sliding-window fixture")
     if args.sliding and (not args.split or args.context != args.slots * 16384):
         parser.error("--sliding needs separate 16384-token slots")
     lock = Path(tempfile.gettempdir()) / f"sigil-pi-glimmer-{os.getuid()}.lock"

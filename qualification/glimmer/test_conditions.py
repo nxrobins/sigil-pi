@@ -1,5 +1,6 @@
 """Exercise the fixed-limit comparison without a provider or a running service."""
 
+from hashlib import sha256
 import json
 from pathlib import Path
 import tempfile
@@ -44,6 +45,22 @@ class Comparison(unittest.TestCase):
         path.write_text(json.dumps(instance))
         with self.assertRaisesRegex(ValueError, "provider args"):
             compare_conditions(self.folder, BASE)
+
+    def test_idle_copy_option_has_to_be_explicit_and_keeps_cache_limit(self):
+        path = self.folder / "instance.json"
+        instance = json.loads(path.read_bytes())
+        instance["args"].append("--no-cache-idle-slots")
+        instance["fixture_sha256"] = sha256(
+            Path(__file__).with_name("isolate.py").read_bytes()).hexdigest()
+        path.write_text(json.dumps(instance))
+        with self.assertRaisesRegex(ValueError, "provider args"):
+            compare_conditions(self.folder, BASE)
+        result = compare_conditions(self.folder, BASE, no_cache_idle_slots=True)
+        self.assertEqual(result["added_provider_flag"], "--no-cache-idle-slots")
+        instance["args"][instance["args"].index("--cache-ram") + 1] = "8192"
+        path.write_text(json.dumps(instance))
+        with self.assertRaisesRegex(ValueError, "provider args"):
+            compare_conditions(self.folder, BASE, no_cache_idle_slots=True)
 
     def test_slot_log_records_the_actual_assignment(self):
         log = self.folder / "provider.log"

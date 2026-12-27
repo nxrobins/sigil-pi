@@ -24,9 +24,16 @@ def check_gpu(folder, context):
         instance["fixture_sha256"] == "5c81fe05c48c3942e6b17e904b614bcb4f81ba16b87a8b7c9448732bfbafccae"
         and context["report_sha256"] == "1ecbccca4a7c39ac419b1e9b217f932b8d6ce0f2d70ef5b0f23c1f5d3eef15f1")
     previous = "b5d2c21ccdf92bc95d4dff6665f7053e8d4b130a58fa99bcf70e3b44cc0c8d94"
+    # Previous separate-slot runs used the same monitor and bounds. Only
+    # this version can request that the provider skip redundant copies.
+    original_split = "388700526ed5a3527aaab42a29975a817f8cce4947eab5a98fdd34ebde7d7ab5"
+    split_fixtures = {fixture, original_split}
     sliding = "--swa-full" not in args
-    if ((instance["fixture_sha256"] not in {previous, fixture} and not original_smoke)
-            or (sliding and (instance["fixture_sha256"] != fixture or "--no-kv-unified" not in args
+    if ((instance["fixture_sha256"] not in {previous, *split_fixtures} and not original_smoke)
+            or ("--no-cache-idle-slots" in args and
+                (not sliding or instance["fixture_sha256"] != fixture))
+            or (sliding and (instance["fixture_sha256"] not in split_fixtures
+                             or "--no-kv-unified" not in args
                              or int(args[args.index("-c") + 1]) != 16384 * context["provider_before"]["slots"]))
             or instance["weights_sha256"] != WEIGHTS or instance["server_sha256"] != SERVER
             or context["provider_before"]["model"] != MODEL

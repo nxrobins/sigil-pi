@@ -99,7 +99,7 @@ def verify(folder, digest):
                 process_growth=growth, gpu=gpu, passed=not problems, failures=problems)
 
 
-def compare_conditions(folder, baseline):
+def compare_conditions(folder, baseline, *, no_cache_idle_slots=False):
     """Require the same hour, harness, limits, and provider with explicit slot routing."""
     def read(directory, name):
         return json.loads((directory / name).read_text())
@@ -120,14 +120,20 @@ def compare_conditions(folder, baseline):
     require(old["source_sha256"][harness] == new["source_sha256"][harness], "changed harness")
     require(old["artifact"]["sigil_ref"] == new["artifact"]["sigil_ref"], "changed runtime")
     left, right = (read(d, "instance.json") for d in (baseline, folder))
+    if no_cache_idle_slots:
+        left["args"].append("--no-cache-idle-slots")
+        left["fixture_sha256"] = sha256(Path(__file__).with_name("isolate.py").read_bytes()).hexdigest()
     for key in ("server_sha256", "weights_sha256", "args", "fixture_sha256"):
         require(left[key] == right[key], f"changed provider {key}")
     expected = before["service_configuration"]
     count = len(expected["limits"])
     expected["limits"]["llama_slots"] = new["provider_before"]["slots"]
     require(expected == after["service_configuration"], "changed service limits or routing")
-    return dict(baseline_sha256=old["report_sha256"], matched_limits=count,
-                llama_slots=expected["limits"]["llama_slots"])
+    result = dict(baseline_sha256=old["report_sha256"], matched_limits=count,
+                  llama_slots=expected["limits"]["llama_slots"])
+    if no_cache_idle_slots:
+        result["added_provider_flag"] = "--no-cache-idle-slots"
+    return result
 
 
 if __name__ == "__main__":
@@ -135,9 +141,13 @@ if __name__ == "__main__":
     parser.add_argument("folder", type=Path)
     parser.add_argument("sha256")
     parser.add_argument("--baseline", type=Path, help="prior concurrent hour without slot routing")
+    parser.add_argument("--no-cache-idle-slots", action="store_true")
     args = parser.parse_args()
+    if args.no_cache_idle_slots and not args.baseline:
+        parser.error("this comparison requires --baseline")
     verdict = verify(args.folder, args.sha256)
     if args.baseline:
-        verdict["conditions"] = compare_conditions(args.folder, args.baseline)
+        verdict["conditions"] = compare_conditions(
+            args.folder, args.baseline, no_cache_idle_slots=args.no_cache_idle_slots)
     print(json.dumps(verdict, indent=2))
     sys.exit(0 if verdict["passed"] else 1)

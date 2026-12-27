@@ -68,6 +68,13 @@ to the verification command. This also checks the provider arguments,
 runtime pin, topology, harness identity, forecast and every earlier setting.
 The only additional service setting must be the verified llama.cpp slot count.
 
+For the separate-slot run without idle copies, add `--no-cache-idle-slots`
+to both `isolate.py` and the `verify.py --baseline` command. Keep the
+`measure.py` command identical. This disables saving every idle slot to
+the RAM prompt cache on arrivals. It retains the 4,096 MiB cache ceiling,
+the in-place KV state and all 50 contexts. The comparison checks the exact
+additional flag and rejects any other change in the provider arguments.
+
 The fixed Python hash seed makes the first failure reported by the repository
 readiness check reproducible when both profiles fail. The driver computes
 all failures independently. To check the isolation logic or generate
