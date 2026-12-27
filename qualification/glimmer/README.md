@@ -19,7 +19,17 @@ record. Set `ARCHIVE_DIR`, `OUTPUT_DIR`, `DIGEST`, `SERVER` and `GGUF` as
 described below. Set `GPU_DIR` to a fresh scratch directory outside the
 results tree. Only publish the filtered GPU samples. Keep raw server logs local.
 
-On the Mac, run the provider in a separate terminal.
+On the Mac, run the provider in a separate terminal. For an exact comparison
+with the [original provider arguments](../../docs/evidence/load-measurement-glimmer-provider.md),
+use the archived fixture below. Its file digest is part of the comparison.
+
+```sh
+git show 8f38d05:qualification/glimmer/isolate.py > "$OUTPUT_DIR/original-isolate.py"
+```
+
+Use `"$OUTPUT_DIR/original-isolate.py"` in place of `qualification/glimmer/isolate.py`
+in the next command for that comparison only. Use the current fixture for
+the idle-copy experiment.
 
 ```sh
 python3 qualification/glimmer/isolate.py "$SERVER" "$GGUF" "$GPU_DIR" \
