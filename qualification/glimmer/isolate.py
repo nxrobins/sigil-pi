@@ -23,6 +23,11 @@ SERVER = "b98ac18a32c1f421253cdf26b304884469a9f40f585d1bab8579544ca3a3108f"
 PORT = 18082
 INTERVAL = 2
 IDLE_SECONDS = 45
+QUIET_SECONDS = 1200
+# On this 96 GiB host reserve 40 GiB for the model and native SWA cache.
+# Full SWA runs keep their original 6 GiB startup bound.
+SLIDING_START_BYTES = 32 * 1024**3
+SLIDING_PEAK_BYTES = 72 * 1024**3
 
 
 def check(path, expected):
@@ -64,6 +69,7 @@ def sample(own, standby=None):
     peers = {}
     others = []
     standby_rss = 0
+    system_metal = {}
     ours = 0
     for row in rows.splitlines():
         pid, rss, path = row.strip().split(None, 2)
@@ -76,14 +82,26 @@ def sample(own, standby=None):
                 peers[pid] = metal[int(pid)]
             if int(pid) == standby and Path(path).name == "llama-server":
                 standby_rss = int(rss)
+            elif path.startswith("/System/Library/") and int(pid) in metal:
+                # A macOS daemon can have a large RSS without doing GPU
+                # work. Still require unchanged counters on every sample.
+                system_metal[pid] = int(rss)
             else:
                 others.append(int(rss))
     return dict(ts=time.time(), gpu_pct=int(fields["Device Utilization %"]),
                 gpu_bytes=int(fields["In use system memory"]), provider_pid=own,
                 provider_rss_kib=ours, provider_metal=metal.get(own), peer_metal=peers,
-                standby_kib=standby_rss, other_peak_kib=max(others, default=0),
+                system_metal_kib=system_metal, standby_kib=standby_rss, other_peak_kib=max(others, default=0),
                 competing=sum(rss >= 1024**2 for rss in others)
                 + int(standby is not None and (not standby_rss or str(standby) not in peers)))
+
+
+def listener(port):
+    """Identify an idle candidate only before startup. Pin it for the entire run."""
+    proc = subprocess.run(["lsof", "-nP", "-t", f"-iTCP:{port}", "-sTCP:LISTEN"],
+                          text=True, capture_output=True, timeout=5)
+    pids = proc.stdout.split()
+    return int(pids[0]) if len(pids) == 1 and pids[0].isdigit() else None
 
 
 def ready():
@@ -111,18 +129,32 @@ def run(args, samples, log):
 
     check(args.server, SERVER)
     check(args.model, WEIGHTS)
-    idle = None
+    idle = quiet = None
+    ceiling = SLIDING_START_BYTES if args.sliding else 6 * 1024**3
     until = time.monotonic() + args.max_seconds
     while time.monotonic() < until and not (args.directory / "stop").exists():
+        if args.standby_port is not None:
+            current = listener(args.standby_port)
+            if current != args.idle_peer:
+                args.idle_peer = current
+                idle = quiet = None
         row = record(None)
-        if row["competing"] or row["gpu_pct"] > 20 or row["gpu_bytes"] > 6 * 1024**3:
-            idle = None
-        elif idle is None:
-            idle = time.monotonic()
-        elif time.monotonic() - idle >= IDLE_SECONDS:
-            break
+        if row["competing"] or row["gpu_bytes"] > ceiling:
+            idle = quiet = None
+        else:
+            now = time.monotonic()
+            if quiet is None:
+                quiet = now
+            if row["gpu_pct"] > 20:
+                idle = None
+            elif idle is None:
+                idle = now
+            elif now - idle >= IDLE_SECONDS and (not args.sliding or now - quiet >= QUIET_SECONDS):
+                break
         time.sleep(INTERVAL)
     else:
+        if (args.directory / "stop").exists():
+            return
         raise RuntimeError("no idle window")
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", PORT))
@@ -137,7 +169,9 @@ def run(args, samples, log):
         "--host", "127.0.0.1", "--port", str(PORT), "-c", str(args.context),
         "-np", str(args.slots), *kv,
         "--cache-ram", "4096", "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0",
-        "--threads-http", "64", "--swa-full"]
+        "--threads-http", "64"]
+    if not args.sliding:
+        options.append("--swa-full")
     with subprocess.Popen([str(args.server), "-m", str(args.model), *options],
                           stdout=log, stderr=subprocess.STDOUT) as proc:
         try:
@@ -150,6 +184,8 @@ def run(args, samples, log):
                 if proc.poll() is not None:
                     raise RuntimeError(f"provider exited with {proc.returncode}")
                 current = record(proc.pid)
+                if args.sliding and current["gpu_bytes"] > SLIDING_PEAK_BYTES:
+                    raise RuntimeError("combined GPU use exceeds the isolated capacity budget")
                 if not online and not current["competing"] and ready():
                     online = True
                     (args.directory / "ready").touch()
@@ -171,12 +207,19 @@ def main():
     parser.add_argument("model", type=Path)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--slots", type=int, choices=[16, 32, 50], default=50)
-    parser.add_argument("--idle-peer", type=int, help="resident llama-server PID, requires "
-                        "unchanged Metal submission and GPU time counters through the entire test")
+    standby = parser.add_mutually_exclusive_group()
+    standby.add_argument("--idle-peer", type=int, help="resident llama-server PID, requires "
+                         "unchanged Metal submission and GPU time counters through the entire test")
+    standby.add_argument("--standby-port", type=int, choices=[8082],
+                         help="identify the regular llama-server while idle, then pin its PID")
+    parser.add_argument("--sliding", action="store_true",
+                        help="native sliding-window allocation with a 20-minute quiet check")
     parser.add_argument("--split", action="store_true")
     parser.add_argument("--context", type=int, default=131072)
     parser.add_argument("--max-seconds", type=int, default=7200)
     args = parser.parse_args()
+    if args.sliding and (not args.split or args.context != args.slots * 16384):
+        parser.error("--sliding needs separate 16384-token slots")
     lock = Path(tempfile.gettempdir()) / f"sigil-pi-glimmer-{os.getuid()}.lock"
     with lock.open("a") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)

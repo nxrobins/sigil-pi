@@ -5,7 +5,8 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from isolate import IDLE_SECONDS, INTERVAL, MODEL, PORT, SERVER, WEIGHTS
+from isolate import (IDLE_SECONDS, INTERVAL, MODEL, PORT, QUIET_SECONDS, SERVER,
+                     SLIDING_PEAK_BYTES, SLIDING_START_BYTES, WEIGHTS)
 
 
 def interval(context):
@@ -22,7 +23,11 @@ def check_gpu(folder, context):
     original_smoke = (
         instance["fixture_sha256"] == "5c81fe05c48c3942e6b17e904b614bcb4f81ba16b87a8b7c9448732bfbafccae"
         and context["report_sha256"] == "1ecbccca4a7c39ac419b1e9b217f932b8d6ce0f2d70ef5b0f23c1f5d3eef15f1")
-    if ((instance["fixture_sha256"] != fixture and not original_smoke)
+    previous = "b5d2c21ccdf92bc95d4dff6665f7053e8d4b130a58fa99bcf70e3b44cc0c8d94"
+    sliding = "--swa-full" not in args
+    if ((instance["fixture_sha256"] not in {previous, fixture} and not original_smoke)
+            or (sliding and (instance["fixture_sha256"] != fixture or "--no-kv-unified" not in args
+                             or int(args[args.index("-c") + 1]) != 16384 * context["provider_before"]["slots"]))
             or instance["weights_sha256"] != WEIGHTS or instance["server_sha256"] != SERVER
             or context["provider_before"]["model"] != MODEL
             or context["provider_before"]["port"] != PORT
@@ -31,8 +36,11 @@ def check_gpu(folder, context):
     running = [r for r in rows if r["provider_pid"] is not None]
     idle = rows[:len(rows) - len(running)]
     failures = []
-    if (not idle or idle[-1]["ts"] - idle[0]["ts"] < IDLE_SECONDS or
-            any(r["gpu_pct"] > 20 or r["gpu_bytes"] > 6 * 1024**3 for r in idle)):
+    ceiling = SLIDING_START_BYTES if sliding else 6 * 1024**3
+    quiet = QUIET_SECONDS if sliding else IDLE_SECONDS
+    if (not idle or idle[-1]["ts"] - idle[0]["ts"] < quiet or
+            any(r["gpu_pct"] > 20 and idle[-1]["ts"] - r["ts"] <= IDLE_SECONDS
+                or r["gpu_bytes"] > ceiling for r in idle)):
         failures.append("no verified idle window before startup")
     if (not running or running[0]["ts"] > start or running[-1]["ts"] < end or
             any(r["provider_pid"] != instance["pid"] or not r["provider_rss_kib"] for r in running)
@@ -46,6 +54,13 @@ def check_gpu(folder, context):
                    peak_gpu_bytes=max((r["gpu_bytes"] for r in active), default=0),
                    peak_provider_kib=max((r["provider_rss_kib"] for r in active), default=0),
                    busy_samples=sum(r["gpu_pct"] >= 90 for r in active))
+    if sliding:
+        if any(r["gpu_bytes"] > SLIDING_PEAK_BYTES for r in running):
+            failures.append("combined GPU capacity exceeded")
+        if any(not set(r["system_metal_kib"]).issubset(r["peer_metal"]) for r in rows):
+            failures.append("missing system GPU counters")
+        summary.update(quiet_seconds=round(idle[-1]["ts"] - idle[0]["ts"], 2) if idle else 0,
+                       initial_gpu_bytes=idle[-1]["gpu_bytes"] if idle else None)
     if not original_smoke:
         # Recompute independently, including the standby process. Its RSS
         # alone cannot distinguish a sleeping model from active inference.
@@ -68,6 +83,9 @@ def check_gpu(folder, context):
 def capture(directory, folder):
     context = json.loads((folder / "run-context.json").read_text())
     _, end = interval(context)
+    instance = json.loads((directory / "instance.json").read_text())
+    sliding = "--swa-full" not in instance["args"]
+    ceiling = SLIDING_START_BYTES if sliding else 6 * 1024**3
     selected = []
     with (directory / "gpu.jsonl").open() as stream:
         for line in stream:
@@ -75,7 +93,8 @@ def capture(directory, folder):
                 break
             row = json.loads(line)
             if row["provider_pid"] is None and (
-                    row["competing"] or row["gpu_pct"] > 20 or row["gpu_bytes"] > 6 * 1024**3):
+                    row["competing"] or (not sliding and row["gpu_pct"] > 20)
+                    or row["gpu_bytes"] > ceiling):
                 selected.clear()
                 continue
             selected.append(line)

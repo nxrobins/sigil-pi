@@ -135,14 +135,23 @@ def measure(args):
                     if "kind" in entry and "input_sha256" in entry:
                         status = "error" if entry["error"] else "ok"
                         forges[entry["kind"] + "_" + status] += 1
+    # A crashed provider still leaves a raw report, process measurements
+    # and audit counts. Save those before rejecting the missing identity.
+    try:
+        after = identity(args.port, args.slots)
+    except (OSError, http.client.HTTPException, ValueError, RuntimeError, KeyError, TypeError) as error:
+        after = {"unavailable": type(error).__name__}
     context = dict(started=started, elapsed_seconds=elapsed, published_archive=published,
                    io_per_compiler=args.io_slots, artifact=artifact,
-                   provider_before=before, provider_after=identity(args.port, args.slots),
+                   provider_before=before, provider_after=after,
                    source_sha256=sources, process_samples=samples, audit_counts=forges,
                    report_sha256=sha256(path.read_bytes()).hexdigest(), exit_code=result,
                    service_drained=True)
     _create_private(args.output / "run-context.json", json.dumps(context, indent=2) + "\n")
     print("audited forges", dict(forges), flush=True)
+    if after != before:
+        print("provider missing or changed, measurement invalid", file=sys.stderr)
+        return 1
     return result
 
 

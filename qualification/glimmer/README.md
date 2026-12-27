@@ -9,7 +9,87 @@ and after the measurement identify the server. The only code sending model
 requests is the app's SIGIL guest, including for token counting. No Ollama
 adapter is involved.
 
-## Reproduce the measurement
+## Concurrent SIGIL qualification
+
+The engineering package uses the local SIGIL pin in `SIGIL_REV`. Build with
+the solver enabled on Linux x86_64. Check the package SHA-256 independently.
+A public release with the same version has different contents. Keep its
+candidate record unchanged. Use the image and digests in the run's environment
+record. Set `ARCHIVE_DIR`, `OUTPUT_DIR`, `DIGEST`, `SERVER` and `GGUF` as
+described below. Set `GPU_DIR` to a fresh scratch directory outside the
+results tree. Only publish the filtered GPU samples. Keep raw server logs local.
+
+On the Mac, run the provider in a separate terminal.
+
+```sh
+python3 qualification/glimmer/isolate.py "$SERVER" "$GGUF" "$GPU_DIR" \
+  --context 819200 --slots 50 --split --sliding --standby-port 8082 --max-seconds 28800
+```
+
+The test instance uses loopback port 18082. If the regular llama-server
+listens on 8082, the monitor identifies it during the wait and pins its PID
+on startup. An operator can also supply a known standby PID via `--idle-peer`
+instead of the port. The standby server's Metal counters must stay unchanged.
+
+On this 96 GiB host the sliding-window layout reserves 40 GiB of headroom
+under a 72 GiB combined GPU ceiling. It requires 20 minutes with no competing
+submissions and at most 32 GiB already in use. The last 45 seconds must also
+stay at or below 20% utilization. A reading above 72 GiB stops the test
+provider. Earlier full-size cache layouts required 45 seconds with at most
+6 GiB already in use and at most 20% utilization. These GPU bounds are
+separate from the unchanged 512 MiB app and compiler RSS growth limit.
+
+The monitor samples about every two seconds.
+It checks for other model processes, Python clients using Metal and large
+Metal clients. A new or missing tracked client, a change in GPU time or
+last submission, missing samples or a provider restart invalidates isolation.
+These are observations on a shared Mac. The file lock coordinates this
+fixture only. An unrelated process could start and exit between samples.
+
+Wait for `Ready`. The following commands use the `run_load` function below.
+Supply the forecast approver's name as `APPROVER`. Use a fresh server for
+the hour to avoid carrying over the smoke test's prompt cache.
+
+```sh
+run_load /results/full --slots 50 --io-slots 13 --approver "$APPROVER"
+# Allow the monitor to capture a sample beyond the end of the run.
+sleep 5
+touch "$GPU_DIR/stop"
+python3 qualification/glimmer/gpu_evidence.py "$GPU_DIR" "$OUTPUT_DIR/full"
+python3 qualification/glimmer/verify.py "$OUTPUT_DIR/full" "$DIGEST"
+```
+
+Always signal `stop` after the run, including a failing run. The monitor
+only stops its own child. The evidence exporter saves the idle interval,
+measurement and process metadata, excluding model prompts and server logs.
+The independent verifier rechecks the HTTP and turn deadlines, token limits,
+the per-compiler concurrency, GPU activity, process samples and harness
+verdict. An interrupted run cannot be resumed or combined with another run.
+
+For the matched 75-second smoke tests omit `--split --sliding`, use
+`--context 131072` and replace
+`--approver "$APPROVER"` with `--smoke 50 --seconds 75`. Use a different
+results directory for each run. For the split-cache smoke use 819200
+tokens with `--split` alone. In all three cases there are 50 slots and each
+session has a 16,384-token ceiling. The shared cache supports prefix reuse.
+
+To reproduce the transport comparison without running a model, run this
+command separately for each archive. It installs that package in a temporary
+directory. A loopback fixture waits for all 50 requests before replying and
+checks each request's synthetic credential. It then runs eight real SIGIL
+parses and reports compiler RSS separately from the host.
+
+```sh
+docker run --rm --platform linux/amd64 -w /src \
+  -v "$PWD:/src:ro" -v "$ARCHIVE_DIR:/candidate:ro" \
+  -e PYTHONDONTWRITEBYTECODE=1 --entrypoint python3 \
+  sigil-pi-h1-drill-amd64:20261112 qualification/glimmer/overlap.py \
+  /candidate/sigil-pi-0.5.0-linux-x86_64.tar.gz "$DIGEST"
+```
+
+## Original two- and four-slot runs
+
+Use the original fixture commit and toolchain for these historical archives.
 
 Use the [environment record](../../docs/evidence/load-runs/glimmer-20261226/environment.json)
 for the binary, weights, Linux image, archive digests and commits. Check both
