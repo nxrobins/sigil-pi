@@ -94,6 +94,16 @@ the server reserved for a qualification hour. The timing summarizer groups
 complete provider timings by generated token count, independent of the
 profile. It excludes cancellations without a matching timing pair.
 
+After stopping the server, run the summarizer against the finished log
+and save it as `provider-timings.json` in the verified run directory.
+For a run with exactly one read per tool turn and no retries, run
+`python3 qualification/glimmer/phase_timings.py "$OUTPUT_DIR/full" "$GPU_DIR/provider.log"`.
+This reconstructs phases from per-slot generation counts and driver order.
+It requires disjoint trace lengths between profiles and checks cancellation,
+launch, audit and driver totals. It cannot match individual HTTP responses
+to provider tasks. Results include cancelled tasks in elapsed time and
+exclude unreported token counts from output medians.
+
 For the separate-slot run without idle copies, add `--no-cache-idle-slots`
 to both `isolate.py` and the `verify.py --baseline` command. Keep the
 `measure.py` command identical. This disables saving every idle slot to

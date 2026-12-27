@@ -1,0 +1,56 @@
+{
+  "first_plain": {
+    "slot": 31,
+    "after_first_prefill_tokens": [
+      58,
+      58,
+      58
+    ]
+  },
+  "first_tool": {
+    "slot": 32,
+    "after_first_prefill_tokens": [
+      64,
+      95,
+      64,
+      95,
+      64,
+      95,
+      64
+    ]
+  },
+  "aligned_plain": {
+    "slot": 33,
+    "after_first_prefill_tokens": [
+      41,
+      41,
+      41
+    ]
+  },
+  "aligned_tool": {
+    "slot": 34,
+    "after_first_prefill_tokens": [
+      44,
+      43,
+      44,
+      43,
+      44,
+      43,
+      44
+    ]
+  },
+  "source_sha256": "79500ba0e6c112a93d064f915455e52b962910dbe6c05b3dff9864e9eb1eda97",
+  "synthetic_history_checks": {
+    "cases_per_depth": 5,
+    "depths": [
+      0,
+      10,
+      39,
+      70,
+      80,
+      110,
+      160
+    ],
+    "correct": 35
+  }
+}

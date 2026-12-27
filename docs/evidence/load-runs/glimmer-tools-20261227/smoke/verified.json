@@ -1,0 +1,24 @@
+{
+  "report_sha256": "d446865d8f190d2d3a6ddfe291d27dfd6668e75d7fbe45eb17cd45030f339bb6",
+  "artifact_sha256": "ae1d8829e1c43f6ebf9df854da2f80cbe0c37664d5722942f5c477598dcfb3e3",
+  "process_growth": {
+    "rss_bytes": 473088000,
+    "threads": 58,
+    "fds": 181
+  },
+  "gpu": {
+    "samples": 232,
+    "competing_samples": 0,
+    "peak_gpu_bytes": 40073117696,
+    "peak_provider_kib": 58876416,
+    "busy_samples": 228,
+    "quiet_seconds": 1240.18,
+    "initial_gpu_bytes": 750682112,
+    "monitored_peers": 8,
+    "peer_counter_changes": 0
+  },
+  "passed": false,
+  "failures": [
+    "load report is not qualification-eligible"
+  ]
+}
