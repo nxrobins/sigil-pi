@@ -170,3 +170,19 @@ def test_local_work_stays_on_a_subset_and_recovers_after_failure():
     assert pool._choose({"grants": {"http_timeout_ms": 100}}) is fourth
     first._unrecoverable = True
     assert pool._choose({}) is third
+
+
+def test_parser_waits_for_its_compiler_and_fails_over_without_blocking_tools():
+    from model_io import ModelIoPool
+    pool = ModelIoPool(lambda: None, size=4, slots=13, handshake_timeout_s=1)
+    first, second, third, fourth = pool._lanes
+    pool._idle.extend([fourth, third, second, first])
+    assert pool._choose({}, parsing=True) is first
+    pool._idle.remove(first)
+    assert pool._choose({}, parsing=True) is None
+    assert pool._choose({}) is second
+    assert pool._choose({"grants": {"http_timeout_ms": 100}}) is fourth
+    first._unrecoverable = True
+    assert pool._choose({}, parsing=True) is second
+    second._unrecoverable = True
+    assert pool._choose({}, parsing=True) is third

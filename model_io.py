@@ -145,7 +145,7 @@ class ModelIoPool(RuntimePool):
         with self._changed:
             self._changed.notify_all()
 
-    def _choose(self, kwargs):
+    def _choose(self, kwargs, *, parsing=False):
         # The reader can discover EOF after a writer released its lane.
         # Retire that process before giving the next session a stale pipe.
         for lane in self._idle:
@@ -156,6 +156,11 @@ class ModelIoPool(RuntimePool):
             # CPU bursts. Replace failed lanes in the subset automatically.
             healthy = [lane for lane in self._lanes if lane.is_healthy]
             local = healthy[:max(2, (self.capacity + 1) // 2)]
+            # Keep the two frequently used JSON parsers on the same
+            # compiler. Waiting for it avoids another compiled working set
+            # during a burst. A retired compiler drops out of healthy.
+            if parsing:
+                local = local[:1]
             return next((lane for lane in self._idle if lane in local), None)
         # Each idle lane has at most one writer. Its reader can only reduce
         # the load until we submit. Prefer the least occupied compiler.

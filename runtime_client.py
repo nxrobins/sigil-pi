@@ -403,10 +403,10 @@ class RuntimePool:
     def is_healthy(self):
         return not self._closed and all(lane.is_healthy for lane in self._lanes)
 
-    def _choose(self, kwargs):
+    def _choose(self, kwargs, *, parsing=False):
         return next((lane for lane in self._idle if lane.is_healthy), None)
 
-    def forge(self, source, *, timeout_s=None, on_checkout=None, **kwargs):
+    def forge(self, source, *, timeout_s=None, on_checkout=None, parsing=False, **kwargs):
         deadline = None if timeout_s is None else time.monotonic() + timeout_s
         with self._changed:
             while True:
@@ -417,7 +417,7 @@ class RuntimePool:
                     if on_checkout is not None:
                         on_checkout()
                     raise RuntimeClientTimeout("turn deadline while waiting for compiler", budget_expired=True)
-                available = self._choose(kwargs)
+                available = self._choose(kwargs, parsing=parsing)
                 if available is not None:
                     self._idle.remove(available)
                     break

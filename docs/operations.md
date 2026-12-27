@@ -206,10 +206,11 @@ and substitutes it in its HTTP shim. The compiler's environment carries no `PI_*
   thread. Size the provider and memory for the total concurrency before enabling.
   The startup handshake must confirm the requested capacity. Compilation and
   non-model forges stay serial per compiler. With four compilers, two take
-  parsing and tool work while all four accept model calls. This limits the
-  copies of compiled tools kept in memory. Larger pools use half the compilers
-  rounded up for local work. A smaller pool uses up to two. Sessions retain
-  their ordering.
+  local work while all four accept model calls. The token-count and reply
+  parsers share the first healthy compiler to avoid duplicate compiled
+  copies. Tools can use either local compiler. Larger pools use half the
+  compilers rounded up for local work. A smaller pool uses up to two.
+  Sessions retain their ordering.
   Concurrent workers track generation capacity separately from token counts,
   tools and parsing. Each worker starts with up to eight simultaneous
   generations to stagger cold prompts. Each successful generation opens

@@ -1962,6 +1962,8 @@ class PiAgent:
                     self._turn_context.forge_queue_wait_ms += (time.monotonic() - waiting) * 1000
 
                 runtime_limits["on_checkout"] = checked_out
+                if kind == "parse":
+                    runtime_limits["parsing"] = True
             if deadline is not None:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
