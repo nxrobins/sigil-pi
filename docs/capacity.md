@@ -18,20 +18,21 @@ exact release candidate. `docs/product-readiness.md`, in the repository at this 
 | Session pattern | the same two external session names reused in every tenant |
 
 The one-worker topology is intentional: current metrics are process-local rather than
-aggregated. Each connection serializes its own forges, while the bounded compiler pool
-allows separate sessions to overlap. The qualification must measure queueing with the exact
+aggregated. Each connection serializes compilation. By default each also serializes
+execution. The opt-in `PI_MODEL_IO_PER_COMPILER` allows independent HTTP forges to
+overlap on that connection. Record its effective value alongside the pool size. The qualification must measure queueing with the exact
 pool size, model HTTP timeout and token ceiling recorded in metrics; a two-client regression
 check does not establish the 50-client capacity target. A multi-worker launch declaration requires
 aggregate/per-worker metrics and a new qualification run.
 
 A compiler holds about 7 MiB idle and about 120 to 130 MiB once it has served turns (measured
 2026-11-15 on macOS arm64 with SIGIL 09939979; current resident memory, not peak). Four
-compilers can reach the 512 MiB growth bound by themselves, and fifty, which the 50-client
-target implies for model calls that last seconds, would need about 6 GiB. The bound and the
-target cannot both hold. The target stands (decided 2026-11-15): the memory bound is to be
+compilers can reach the 512 MiB growth bound by themselves. Fifty independent
+compiler processes would need about 6 GiB. Concurrent I/O lets us measure the
+same offered load with four compiler processes. The target stands (decided 2026-11-15): the memory bound is to be
 re-declared from the peak resident memory that the 60-minute run measures at 50 clients, with
-its margin stated. Until then the 512 MiB bound stays as declared, and no run can qualify
-against it.
+its margin stated. Until then the 512 MiB bound stays as declared. The verifier includes the host
+and all compiler processes from before setup.
 
 ## Conjunctive pass criteria
 

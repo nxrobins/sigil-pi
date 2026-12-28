@@ -1,0 +1,51 @@
+{
+  "source_sha256": "87c222af39d892d85163c6b36ea44a7be701c660ef886144ee6535fe45695d9c",
+  "totals": {
+    "explicit_slot_selections": 505,
+    "launches": 505,
+    "reported_prompt_timings": 373,
+    "releases": 505,
+    "cancellations": 139
+  },
+  "matched_cancellations": 137,
+  "median_launch_to_cancel_seconds": 44.038,
+  "cancellations_after_55_to_65_seconds": 37,
+  "by_provider_uptime": [
+    {
+      "start_minute": 0,
+      "explicit_slot_selections": 143,
+      "launches": 143,
+      "reported_prompt_timings": 87,
+      "releases": 125,
+      "cancellations": 42,
+      "median_timed_prompt_tokens": 47
+    },
+    {
+      "start_minute": 5,
+      "cancellations": 43,
+      "releases": 144,
+      "explicit_slot_selections": 141,
+      "launches": 141,
+      "reported_prompt_timings": 101,
+      "median_timed_prompt_tokens": 30
+    },
+    {
+      "start_minute": 10,
+      "reported_prompt_timings": 114,
+      "releases": 144,
+      "explicit_slot_selections": 142,
+      "launches": 142,
+      "cancellations": 31,
+      "median_timed_prompt_tokens": 30.0
+    },
+    {
+      "start_minute": 15,
+      "explicit_slot_selections": 79,
+      "launches": 79,
+      "reported_prompt_timings": 71,
+      "releases": 92,
+      "cancellations": 23,
+      "median_timed_prompt_tokens": 30
+    }
+  ]
+}

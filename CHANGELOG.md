@@ -27,8 +27,11 @@ Changelog; version numbers follow Semantic Versioning once a non-development rel
   for each profile and each client, apart from the request, latency, telemetry and
   continuity figures (criterion 2 of `docs/capacity.md`). The per-client floor of
   successful requests is unchanged, so refusing turns cannot stand in for serving them. The
-  recorded v0.5.0 measurement was taken with the earlier harness, which its fixture pins:
-  it re-verifies from a checkout of `c8d0a41` (`qualification/load-v0.5.0/README.md`).
+  recorded v0.5.0 measurement and the Glimmer runs were taken with the earlier harness,
+  which their fixtures pin: they re-verify from checkouts of `c8d0a41` and `afab14b`
+  (`qualification/load-v0.5.0/README.md`, `qualification/glimmer/README.md`). Every Glimmer
+  run recorded under `docs/evidence/load-runs/` that verifies with the earlier harness gets
+  the same verdict from the new scoring.
 
 ## [0.5.0] - 2026-11-18
 

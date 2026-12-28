@@ -917,6 +917,30 @@ def test_the_load_run_waits_as_long_as_a_refused_setup_may_take():
         source, "main"), "the run's readiness wait is no longer setup_wait"
 
 
+def test_a_fixture_pinned_to_an_earlier_harness_says_where_to_run_it():
+    """A qualification fixture refuses any scripts/load_test.py but the one
+    it measured with, so once the harness changes it cannot be run or
+    verified from this checkout ('harness mismatch'). v0.5.0's README named
+    the checkout to use when the harness began counting 429 refusals apart;
+    Glimmer's, pinned to the same harness, did not. Every fixture whose pin
+    is no longer the checkout's harness names its pin and a checkout."""
+    import hashlib
+    current = hashlib.sha256((PI_ROOT / "scripts" / "load_test.py").read_bytes()).hexdigest()
+    pinned = {}
+    for path in sorted((PI_ROOT / "qualification").glob("*/*.py")):
+        for digest in re.findall(r'^HARNESS = "([0-9a-f]{64})"$', path.read_text(), re.M):
+            pinned[path.parent] = digest
+    assert pinned, "no qualification fixture pins its harness any more"
+    for fixture, digest in pinned.items():
+        if digest == current:
+            continue
+        readme = " ".join((fixture / "README.md").read_text().split())
+        assert f"`{digest[:8]}…`" in readme and re.search(
+            r"mount a checkout of `[0-9a-f]{7,40}`", readme), (
+            f"{fixture.name} pins harness {digest[:8]}…, not this checkout's, and its "
+            "README does not say which checkout to run or verify it from")
+
+
 def test_readme_tools_table_matches_the_manifest():
     """The README table is how a reader learns the toolset, and the manifest
     is what the agent actually offers. Nothing tied them together, so adding

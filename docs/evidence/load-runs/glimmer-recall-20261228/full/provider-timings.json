@@ -1,0 +1,146 @@
+{
+  "timed_by_output_tokens": {
+    "0-9": {
+      "samples": 8324,
+      "median_output_tokens": 7.0,
+      "median_prefill_ms": 8157.205,
+      "median_decode_ms": 2310.1850000000004
+    },
+    "16-45": {
+      "samples": 700,
+      "median_output_tokens": 26.0,
+      "median_prefill_ms": 8537.619999999999,
+      "median_decode_ms": 14272.355
+    }
+  },
+  "source_sha256": "bcaa81fd38c7c71c77060564383e88afb8c6b1c04d6206bab28dabaf132bacc4",
+  "totals": {
+    "explicit_slot_selections": 9024,
+    "launches": 9024,
+    "reported_prompt_timings": 9024,
+    "releases": 9024,
+    "cache_evictions": 155678
+  },
+  "matched_cancellations": 0,
+  "median_launch_to_cancel_seconds": null,
+  "cancellations_after_55_to_65_seconds": 0,
+  "by_provider_uptime": [
+    {
+      "start_minute": 0,
+      "explicit_slot_selections": 921,
+      "launches": 921,
+      "reported_prompt_timings": 871,
+      "releases": 871,
+      "cache_evictions": 6704,
+      "median_timed_prompt_tokens": 43
+    },
+    {
+      "start_minute": 5,
+      "reported_prompt_timings": 800,
+      "releases": 800,
+      "explicit_slot_selections": 800,
+      "launches": 800,
+      "cache_evictions": 14031,
+      "median_timed_prompt_tokens": 43.0
+    },
+    {
+      "start_minute": 10,
+      "reported_prompt_timings": 797,
+      "releases": 797,
+      "explicit_slot_selections": 776,
+      "launches": 776,
+      "cache_evictions": 12332,
+      "median_timed_prompt_tokens": 40
+    },
+    {
+      "start_minute": 15,
+      "explicit_slot_selections": 822,
+      "launches": 822,
+      "cache_evictions": 10713,
+      "reported_prompt_timings": 830,
+      "releases": 830,
+      "median_timed_prompt_tokens": 33.0
+    },
+    {
+      "start_minute": 20,
+      "cache_evictions": 11698,
+      "explicit_slot_selections": 808,
+      "launches": 808,
+      "reported_prompt_timings": 825,
+      "releases": 825,
+      "median_timed_prompt_tokens": 33
+    },
+    {
+      "start_minute": 25,
+      "cache_evictions": 15650,
+      "explicit_slot_selections": 721,
+      "launches": 721,
+      "reported_prompt_timings": 675,
+      "releases": 675,
+      "median_timed_prompt_tokens": 33
+    },
+    {
+      "start_minute": 30,
+      "reported_prompt_timings": 748,
+      "releases": 748,
+      "explicit_slot_selections": 747,
+      "launches": 747,
+      "cache_evictions": 12686,
+      "median_timed_prompt_tokens": 33.0
+    },
+    {
+      "start_minute": 35,
+      "explicit_slot_selections": 658,
+      "launches": 658,
+      "reported_prompt_timings": 700,
+      "releases": 700,
+      "cache_evictions": 15222,
+      "median_timed_prompt_tokens": 33.0
+    },
+    {
+      "start_minute": 40,
+      "cache_evictions": 14628,
+      "explicit_slot_selections": 669,
+      "launches": 669,
+      "reported_prompt_timings": 630,
+      "releases": 630,
+      "median_timed_prompt_tokens": 33.0
+    },
+    {
+      "start_minute": 45,
+      "reported_prompt_timings": 671,
+      "releases": 671,
+      "explicit_slot_selections": 651,
+      "launches": 651,
+      "cache_evictions": 14622,
+      "median_timed_prompt_tokens": 33
+    },
+    {
+      "start_minute": 50,
+      "explicit_slot_selections": 680,
+      "launches": 680,
+      "cache_evictions": 11867,
+      "reported_prompt_timings": 703,
+      "releases": 703,
+      "median_timed_prompt_tokens": 33
+    },
+    {
+      "start_minute": 55,
+      "cache_evictions": 13020,
+      "explicit_slot_selections": 648,
+      "launches": 648,
+      "reported_prompt_timings": 625,
+      "releases": 625,
+      "median_timed_prompt_tokens": 33
+    },
+    {
+      "start_minute": 60,
+      "cache_evictions": 2505,
+      "explicit_slot_selections": 123,
+      "launches": 123,
+      "reported_prompt_timings": 149,
+      "releases": 149,
+      "median_timed_prompt_tokens": 36
+    }
+  ]
+}
