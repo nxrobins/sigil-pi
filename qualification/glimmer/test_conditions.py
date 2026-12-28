@@ -6,6 +6,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from isolate import PROMPT_LOOKUP
+from phase_timings import phases
 from summarize_provider import summarize
 from verify import compare_conditions
 
@@ -61,6 +63,86 @@ class Comparison(unittest.TestCase):
         path.write_text(json.dumps(instance))
         with self.assertRaisesRegex(ValueError, "provider args"):
             compare_conditions(self.folder, BASE, no_cache_idle_slots=True)
+
+    def test_prompt_lookup_requires_exact_archive_limits_and_arguments(self):
+        baseline = BASE.parents[1] / "glimmer-tools-20261227/full"
+        for name in ("run-context.json", "instance.json", "load-test.json"):
+            (self.folder / name).write_bytes((baseline / name).read_bytes())
+        meta = self.folder / "instance.json"
+        instance = json.loads(meta.read_bytes())
+        instance["args"].extend(PROMPT_LOOKUP)
+        instance["fixture_sha256"] = sha256(
+            Path(__file__).with_name("isolate.py").read_bytes()).hexdigest()
+        meta.write_text(json.dumps(instance))
+        with self.assertRaisesRegex(ValueError, "provider args"):
+            compare_conditions(self.folder, baseline)
+        result = compare_conditions(self.folder, baseline, prompt_lookup=True)
+        self.assertEqual(result["added_provider_args"], list(PROMPT_LOOKUP))
+        self.assertEqual(result["matched_limits"], 33)
+        with self.assertRaisesRegex(ValueError, "combined experiments"):
+            compare_conditions(self.folder, baseline, prompt_lookup=True, no_cache_idle_slots=True)
+        for option, value in (("--spec-ngram-simple-size-m", "12"), ("--cache-ram", "8192"),
+                              ("-c", "983040"), ("--spec-type", "ngram-cache")):
+            changed = instance["args"].copy()
+            changed[changed.index(option) + 1] = value
+            meta.write_text(json.dumps(dict(instance, args=changed)))
+            with self.assertRaisesRegex(ValueError, "provider args"):
+                compare_conditions(self.folder, baseline, prompt_lookup=True)
+        meta.write_text(json.dumps(instance))
+        changed = json.loads(self.report.read_bytes())
+        changed["service_configuration"]["limits"]["model_http_timeout_ms"] += 1
+        self.report.write_text(json.dumps(changed))
+        with self.assertRaisesRegex(ValueError, "service limits"):
+            compare_conditions(self.folder, baseline, prompt_lookup=True)
+        self.report.write_bytes((baseline / "load-test.json").read_bytes())
+        path = self.folder / "run-context.json"
+        ctx = json.loads(path.read_bytes())
+        ctx["artifact"]["sha256"] = "0" * 64
+        path.write_text(json.dumps(ctx))
+        with self.assertRaisesRegex(ValueError, "same app archive"):
+            compare_conditions(self.folder, baseline, prompt_lookup=True)
+
+    def test_error_free_trace_counts_proposals_separately(self):
+        # One plain or one tool turn per slot. Counter omits the absent
+        # error bucket in an all-success audit.
+        for client in self.data["clients"]["records"]:
+            client["requests"] = 1
+        for name, profile in self.data["profiles"].items():
+            profile.update(requests=25, tool_calls_total=25 if name == "tool_using" else 0,
+                           retries_total=0, tool_contract_violations=0,
+                           incomplete_telemetry=0, continuity_checks=25)
+        self.data["seed_failures"] = 0
+        self.report.write_text(json.dumps(self.data))
+        context = self.folder / "run-context.json"
+        ctx = json.loads(context.read_bytes())
+        ctx.update(report_sha256=sha256(self.report.read_bytes()).hexdigest(),
+                   audit_counts={"llm_ok": 125, "tool:list_dir_ok": 25, "token_count_ok": 125})
+        context.write_text(json.dumps(ctx))
+        log = self.folder / "provider.log"
+        lines = []
+        for slot in range(50):
+            for step in range(2 + slot % 2):
+                key = f"slot id {slot} | task {slot*3 + step} | "
+                lines.extend([f"0.01.000.000 slot select: id {slot} selected slot by id ({slot})",
+                              f"0.01.001.000 {key}processing task,",
+                              f"0.01.003.000 {key}prompt eval time = 2 ms / 38 tokens",
+                              f"0.01.007.000 {key}eval time = 4 ms / 7 tokens"])
+                if step == 2:
+                    lines.append(f"0.01.007.001 {key}draft acceptance = 0.5 ( 4 accepted / 8 generated)")
+                lines.append(f"0.01.008.000 {key}stop processing: n_tokens = 45")
+        stats = self.folder / "provider-timings.json"
+        log.write_text("\n".join(lines))
+        stats.write_text(json.dumps(summarize(log)))
+        result = phases(self.folder, log)["phases"]
+        self.assertEqual(result["setup"]["tasks_with_drafts"], 0)
+        self.assertEqual(result["plain_continuity"]["tokens_accepted"], 0)
+        recall = result["tool_followup_continuity"]
+        self.assertEqual((recall["tokens_proposed"], recall["tokens_accepted"]), (200, 100))
+        self.assertEqual((recall["median_prefill_ms"], recall["median_decode_ms"]), (2, 4))
+        log.write_text(log.read_text().replace("4 accepted", "9 accepted"))
+        stats.write_text(json.dumps(summarize(log)))
+        with self.assertRaisesRegex(ValueError, "cannot reconcile"):
+            phases(self.folder, log)
 
     def test_timings_require_matching_prefill_and_decode(self):
         log = self.folder / "provider.log"

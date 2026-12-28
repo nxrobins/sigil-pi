@@ -9,6 +9,52 @@ and after the measurement identify the server. The only code sending model
 requests is the app's SIGIL guest, including for token counting. No Ollama
 adapter is involved.
 
+## Local Glimmer session recall
+
+For Muse-Glimmer Q8_0 on llama.cpp b13562, use the provider's built-in
+prompt lookup to speed up replies that quote earlier messages. The decoder
+uses the last five tokens to look up a possible continuation in the same
+request and drafts up to eight tokens at a time. Glimmer verifies the
+proposals. It can reject a proposed continuation and generate new text.
+No second model, external lookup file or app answer cache is involved.
+The app sends the same history and pays for the provider's actual token
+receipt. This setting belongs to the dedicated provider process.
+
+To run it, follow the concurrent instructions below with these changes.
+
+1. Start the **current** `qualification/glimmer/isolate.py` with
+   `--prompt-lookup` added to the split, sliding 50-slot command.
+   This appends exactly the following arguments to the reference server.
+
+   ```sh
+   --spec-type ngram-simple --spec-ngram-simple-size-n 5 --spec-ngram-simple-size-m 8
+   ```
+
+2. Keep the original app archive, `--affinity`, client mix and driver command.
+   Use a fresh server for the full hour. After drain and the last GPU sample,
+   stop the server, export GPU evidence and compare against the earlier
+   [tool-generation hour](../../docs/evidence/load-measurement-glimmer-tools.md).
+
+   ```sh
+   RUN="$OUTPUT_DIR/full"
+   PYTHONHASHSEED=0 python3 qualification/glimmer/verify.py "$RUN" "$DIGEST" \
+     --baseline docs/evidence/load-runs/glimmer-tools-20261227/full --prompt-lookup
+   python3 qualification/glimmer/summarize_provider.py "$GPU_DIR/provider.log" > "$RUN/provider-timings.json"
+   python3 qualification/glimmer/phase_timings.py "$RUN" "$GPU_DIR/provider.log" > "$RUN/phase-timings.json"
+   ```
+
+3. Check the exact app hash, settings, GPU samples, audit totals, successful
+   reads and continuity verdict. The per-phase report also counts draft
+   candidates and accepted tokens. A proposal isn't a model call or a billed
+   output token. The accepted tokens are already part of the output.
+
+On a separate diagnostic server, `python3 qualification/glimmer/probe_recall.py`
+runs two interleaved temporary sessions with several similar order numbers.
+It checks first and repeated recall, a replacement, the superseded value,
+a tool follow-up, an unrelated calculation, metering and the signed audit.
+It requires the pinned local SIGIL compiler. Stop the diagnostic server
+before starting a new qualification window.
+
 ## Concurrent SIGIL qualification
 
 The engineering package uses the local SIGIL pin in `SIGIL_REV`. Build with

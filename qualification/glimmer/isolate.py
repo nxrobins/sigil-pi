@@ -21,6 +21,10 @@ MODEL = "Muse-Glimmer-1.5-30B-Q8_0.gguf"
 WEIGHTS = "3ecb6a111c87cd1ebf51898b2f5472d2d4faeb639ca9dfa058d34fac19a3e77f"
 SERVER = "b98ac18a32c1f421253cdf26b304884469a9f40f585d1bab8579544ca3a3108f"
 PORT = 18082
+# Reuse only the current request's tokens as draft candidates. The same
+# Glimmer model verifies the batch. No second model or shared lookup cache.
+PROMPT_LOOKUP = ("--spec-type", "ngram-simple", "--spec-ngram-simple-size-n", "5",
+                 "--spec-ngram-simple-size-m", "8")
 INTERVAL = 2
 IDLE_SECONDS = 45
 QUIET_SECONDS = 1200
@@ -172,6 +176,8 @@ def run(args, samples, log):
         "--threads-http", "64"]
     if not args.sliding:
         options.append("--swa-full")
+    if args.prompt_lookup:
+        options.extend(PROMPT_LOOKUP)
     if args.no_cache_idle_slots:
         # Each session already owns a separate persistent KV slot. Avoid
         # copying every idle slot to the RAM prompt cache on new arrivals.
@@ -219,11 +225,16 @@ def main():
     parser.add_argument("--sliding", action="store_true",
                         help="native sliding-window allocation with a 20-minute quiet check")
     parser.add_argument("--split", action="store_true")
-    parser.add_argument("--no-cache-idle-slots", action="store_true",
-                        help="leave idle sessions in their separate KV slots")
+    experiment = parser.add_mutually_exclusive_group()
+    experiment.add_argument("--prompt-lookup", action="store_true",
+                            help="let Glimmer verify candidates from the current prompt")
+    experiment.add_argument("--no-cache-idle-slots", action="store_true",
+                            help="leave idle sessions in their separate KV slots")
     parser.add_argument("--context", type=int, default=131072)
     parser.add_argument("--max-seconds", type=int, default=7200)
     args = parser.parse_args()
+    if args.prompt_lookup and not args.sliding:
+        parser.error("--prompt-lookup needs the separate sliding-window fixture")
     if args.no_cache_idle_slots and not args.sliding:
         parser.error("--no-cache-idle-slots needs the separate sliding-window fixture")
     if args.sliding and (not args.split or args.context != args.slots * 16384):

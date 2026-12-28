@@ -38,6 +38,18 @@ class IsolationTests(unittest.TestCase):
         (self.folder / "gpu.jsonl").write_text("".join(json.dumps(r) + "\n" for r in self.rows))
         return check_gpu(self.folder, self.context)[1]
 
+    def test_lookup_configuration_is_bound_to_current_monitor(self):
+        self.instance["args"].extend(isolate.PROMPT_LOOKUP)
+        self.assertEqual(self.verdict(), [])
+        for extra in (["--spec-type", "none"], ["--no-cache-idle-slots"]):
+            self.instance["args"] = extra + self.instance["args"]
+            with self.assertRaisesRegex(ValueError, "speculative decoding"):
+                self.verdict()
+            self.instance["args"] = self.instance["args"][len(extra):]
+        self.instance["fixture_sha256"] = "388700526ed5a3527aaab42a29975a817f8cce4947eab5a98fdd34ebde7d7ab5"
+        with self.assertRaisesRegex(ValueError, "speculative decoding"):
+            self.verdict()
+
     def test_idle_peer_is_allowed_with_stationary_counters(self):
         self.assertEqual(self.verdict(), [])
 

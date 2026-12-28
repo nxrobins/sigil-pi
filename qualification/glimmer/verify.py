@@ -99,7 +99,7 @@ def verify(folder, digest):
                 process_growth=growth, gpu=gpu, passed=not problems, failures=problems)
 
 
-def compare_conditions(folder, baseline, *, no_cache_idle_slots=False):
+def compare_conditions(folder, baseline, *, no_cache_idle_slots=False, prompt_lookup=False):
     """Require the same hour, harness, limits, and provider with explicit slot routing."""
     def read(directory, name):
         return json.loads((directory / name).read_text())
@@ -120,19 +120,32 @@ def compare_conditions(folder, baseline, *, no_cache_idle_slots=False):
     require(old["source_sha256"][harness] == new["source_sha256"][harness], "changed harness")
     require(old["artifact"]["sigil_ref"] == new["artifact"]["sigil_ref"], "changed runtime")
     left, right = (read(d, "instance.json") for d in (baseline, folder))
+    if prompt_lookup:
+        from isolate import PROMPT_LOOKUP
+        require(not no_cache_idle_slots and not any(v.startswith("--spec-") for v in left["args"]),
+                "unexpected baseline or combined experiments")
+        require(old["artifact"] == new["artifact"], "prompt lookup requires the same app archive")
+        require(before["service_configuration"] == after["service_configuration"], "changed service limits")
+        left["args"].extend(PROMPT_LOOKUP)
     if no_cache_idle_slots:
         left["args"].append("--no-cache-idle-slots")
+    if no_cache_idle_slots or prompt_lookup:
         left["fixture_sha256"] = sha256(Path(__file__).with_name("isolate.py").read_bytes()).hexdigest()
     for key in ("server_sha256", "weights_sha256", "args", "fixture_sha256"):
         require(left[key] == right[key], f"changed provider {key}")
     expected = before["service_configuration"]
     count = len(expected["limits"])
-    expected["limits"]["llama_slots"] = new["provider_before"]["slots"]
+    expected["limits"].setdefault("llama_slots", new["provider_before"]["slots"])
+    require(expected["limits"]["llama_slots"] == new["provider_before"]["slots"],
+            "slot count differs from physical slots")
     require(expected == after["service_configuration"], "changed service limits or routing")
     result = dict(baseline_sha256=old["report_sha256"], matched_limits=count,
                   llama_slots=expected["limits"]["llama_slots"])
     if no_cache_idle_slots:
         result["added_provider_flag"] = "--no-cache-idle-slots"
+    if prompt_lookup:
+        result["added_provider_args"] = list(PROMPT_LOOKUP)
+        result["matched_artifact_sha256"] = old["artifact"]["sha256"]
     return result
 
 
@@ -140,14 +153,17 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("sha256")
-    parser.add_argument("--baseline", type=Path, help="prior concurrent hour without slot routing")
-    parser.add_argument("--no-cache-idle-slots", action="store_true")
+    parser.add_argument("--baseline", type=Path, help="prior verified hour")
+    experiment = parser.add_mutually_exclusive_group()
+    experiment.add_argument("--no-cache-idle-slots", action="store_true")
+    experiment.add_argument("--prompt-lookup", action="store_true")
     args = parser.parse_args()
-    if args.no_cache_idle_slots and not args.baseline:
+    if (args.no_cache_idle_slots or args.prompt_lookup) and not args.baseline:
         parser.error("this comparison requires --baseline")
     verdict = verify(args.folder, args.sha256)
     if args.baseline:
         verdict["conditions"] = compare_conditions(
-            args.folder, args.baseline, no_cache_idle_slots=args.no_cache_idle_slots)
+            args.folder, args.baseline, no_cache_idle_slots=args.no_cache_idle_slots,
+            prompt_lookup=args.prompt_lookup)
     print(json.dumps(verdict, indent=2))
     sys.exit(0 if verdict["passed"] else 1)
