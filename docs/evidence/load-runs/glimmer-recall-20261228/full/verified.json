@@ -1,0 +1,36 @@
+{
+  "report_sha256": "a1ecf15f38ef14e2cb0c5fa4b24ffc97288c66a34bcbc5133faa19bb8f226620",
+  "artifact_sha256": "b44cdd62807cc58ea3bdf66622fd7fc8632c3ff2966062a6324c05da2c5e23f7",
+  "process_growth": {
+    "rss_bytes": 510599168,
+    "threads": 60,
+    "fds": 217
+  },
+  "gpu": {
+    "samples": 1746,
+    "competing_samples": 0,
+    "peak_gpu_bytes": 43882201088,
+    "peak_provider_kib": 68653264,
+    "busy_samples": 1184,
+    "quiet_seconds": 1288.98,
+    "initial_gpu_bytes": 836517888,
+    "monitored_peers": 8,
+    "peer_counter_changes": 0
+  },
+  "passed": true,
+  "failures": [],
+  "conditions": {
+    "baseline_sha256": "1061764ab06754aeb787be99bd945d2f8130c2d10c011f2c6d5f07ebe4b98771",
+    "matched_limits": 33,
+    "llama_slots": 50,
+    "added_provider_args": [
+      "--spec-type",
+      "ngram-simple",
+      "--spec-ngram-simple-size-n",
+      "5",
+      "--spec-ngram-simple-size-m",
+      "8"
+    ],
+    "matched_artifact_sha256": "b44cdd62807cc58ea3bdf66622fd7fc8632c3ff2966062a6324c05da2c5e23f7"
+  }
+}

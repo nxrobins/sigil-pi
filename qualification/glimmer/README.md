@@ -11,6 +11,9 @@ adapter is involved.
 
 ## Local Glimmer session recall
 
+See the [50-client results and verification commands](../../docs/evidence/load-measurement-glimmer-recall.md)
+for the measured latency, resource headroom and unchanged limits.
+
 For Muse-Glimmer Q8_0 on llama.cpp b13562, use the provider's built-in
 prompt lookup to speed up replies that quote earlier messages. The decoder
 uses the last five tokens to look up a possible continuation in the same
