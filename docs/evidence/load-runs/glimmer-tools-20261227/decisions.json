@@ -1,0 +1,82 @@
+[
+  {
+    "compact": false,
+    "slot": 0,
+    "expected": "tool",
+    "correct": true,
+    "preflight": 696,
+    "input_tokens": 696,
+    "output_tokens": 84,
+    "generation_and_parse_seconds": 5.642
+  },
+  {
+    "compact": true,
+    "slot": 1,
+    "expected": "tool",
+    "correct": true,
+    "preflight": 368,
+    "input_tokens": 368,
+    "output_tokens": 8,
+    "generation_and_parse_seconds": 1.337
+  },
+  {
+    "compact": true,
+    "slot": 2,
+    "expected": "tool",
+    "correct": true,
+    "preflight": 362,
+    "input_tokens": 362,
+    "output_tokens": 8,
+    "generation_and_parse_seconds": 1.335
+  },
+  {
+    "compact": false,
+    "slot": 3,
+    "expected": "tool",
+    "correct": true,
+    "preflight": 690,
+    "input_tokens": 690,
+    "output_tokens": 71,
+    "generation_and_parse_seconds": 3.186
+  },
+  {
+    "compact": false,
+    "slot": 4,
+    "expected": "tool",
+    "correct": true,
+    "preflight": 691,
+    "input_tokens": 691,
+    "output_tokens": 78,
+    "generation_and_parse_seconds": 3.455
+  },
+  {
+    "compact": true,
+    "slot": 5,
+    "expected": "tool",
+    "correct": true,
+    "preflight": 363,
+    "input_tokens": 363,
+    "output_tokens": 9,
+    "generation_and_parse_seconds": 0.605
+  },
+  {
+    "compact": true,
+    "slot": 6,
+    "expected": "reply",
+    "correct": true,
+    "preflight": 364,
+    "input_tokens": 364,
+    "output_tokens": 5,
+    "generation_and_parse_seconds": 0.434
+  },
+  {
+    "compact": false,
+    "slot": 7,
+    "expected": "reply",
+    "correct": true,
+    "preflight": 692,
+    "input_tokens": 692,
+    "output_tokens": 20,
+    "generation_and_parse_seconds": 0.994
+  }
+]

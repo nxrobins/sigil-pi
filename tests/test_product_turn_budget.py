@@ -205,7 +205,10 @@ class Provider:
     def __init__(self, agent, answer):
         self.requests = []
         self._answer = answer
-        agent._llm = self._llm
+        # Leave admission and the per-dispatch debit in the real retry loop.
+        self._forge = agent._forge
+        agent._llm_src = "scripted provider"
+        agent._forge = self._provider_forge
         agent._parse = self._parse
         agent._count_input_tokens = self._count
 
@@ -213,10 +216,12 @@ class Provider:
         self.next_answer = self._answer(copy.deepcopy(request), len(self.requests) + 1)
         return sum(b[1] for b in self.next_answer if b[0] == "usage")
 
-    def _llm(self, payload, session=None):
-        request = copy.deepcopy(payload)    # the agent goes on appending to its list
+    def _provider_forge(self, source, input_text, grants, **kwargs):
+        if kwargs.get("kind") != "llm":
+            return self._forge(source, input_text, grants, **kwargs)
+        request = json.loads(input_text.split("|", 2)[2])
         self.requests.append(request)
-        return request
+        return request, None
 
     def _parse(self, request, session=None):
         return self.next_answer

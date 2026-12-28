@@ -33,6 +33,7 @@ def test_product_spawn_gives_the_compiler_no_host_setting_or_credential(tmp_path
     the compiler might need from its environment is passed through."""
     binary = tmp_path / "sigil-mcp"
     binary.write_bytes(b"placeholder")
+    monkeypatch.setenv("RAYON_NUM_THREADS", "3")
     for name, value in {"ANTHROPIC_API_KEY": "provider-canary", "PI_AUDIT_KEY": "audit-canary",
                         "PI_SECRET_GH": "gh-canary", "PI_AUTH_FILE": "/srv/auth.json",
                         "SIGIL_TRACE": "kept", "LD_LIBRARY_PATH": "/opt/z3/lib"}.items():
@@ -52,11 +53,14 @@ def test_product_spawn_gives_the_compiler_no_host_setting_or_credential(tmp_path
     assert not [v for v in env.values() if "canary" in v]
     assert env["SIGIL_TRACE"] == "kept" and env["LD_LIBRARY_PATH"] == "/opt/z3/lib"
     assert env["PATH"] == os.environ["PATH"]
+    assert env["RAYON_NUM_THREADS"] == "3"
 
 
 def test_product_spawn_strips_unverified_certificate_override(tmp_path, monkeypatch):
     binary = tmp_path / "sigil-mcp"
     binary.write_bytes(b"placeholder")
+    for setting in ("RAYON_NUM_THREADS", "MALLOC_ARENA_MAX", "MALLOC_TRIM_THRESHOLD_"):
+        monkeypatch.delenv(setting, raising=False)
     monkeypatch.setenv("SIGIL_ALLOW_UNVERIFIED_CERT", "1")
     captured = {}
     proc = SimpleNamespace(stdin=_Stream(), stdout=_Stream(),
@@ -72,6 +76,9 @@ def test_product_spawn_strips_unverified_certificate_override(tmp_path, monkeypa
     client._reader.join(1)
     assert captured["args"] == [str(binary)]
     assert "SIGIL_ALLOW_UNVERIFIED_CERT" not in captured["env"]
+    assert captured["env"]["RAYON_NUM_THREADS"] == "1"
+    assert captured["env"]["MALLOC_ARENA_MAX"] == "2"
+    assert captured["env"]["MALLOC_TRIM_THRESHOLD_"] == "131072"
     assert client._timeout_s == 90.0
     assert client.stderr_log == ["diagnostic"]
 

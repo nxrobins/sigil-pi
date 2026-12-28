@@ -1,0 +1,32 @@
+{
+  "report_sha256": "4982b1c552e3ceba15feae5d831cfae15fa62b501e9fe6e6ca54dec5705ee26a",
+  "artifact_sha256": "d872a2d3fa9be0ebb7af9ec4cd7c372a802b8b209e7830ccd891ab9a429beec3",
+  "process_growth": {
+    "rss_bytes": 507142144,
+    "threads": 59,
+    "fds": 193
+  },
+  "gpu": {
+    "samples": 1744,
+    "competing_samples": 0,
+    "peak_gpu_bytes": 41153511424,
+    "peak_provider_kib": 65121136,
+    "busy_samples": 1711,
+    "quiet_seconds": 1201.71,
+    "initial_gpu_bytes": 747323392,
+    "monitored_peers": 8,
+    "peer_counter_changes": 0
+  },
+  "passed": false,
+  "failures": [
+    "request error rate 0.008680 is not below 0.005",
+    "single_step has 46 continuity_failures",
+    "tool_using has 6 continuity_failures",
+    "load profile single_step has continuity_failures"
+  ],
+  "conditions": {
+    "baseline_sha256": "ab9eb96ff9dbc93ac7c4852d6199577c518656f4745dec386ed6c8468cf3a6c7",
+    "matched_limits": 33,
+    "llama_slots": 50
+  }
+}

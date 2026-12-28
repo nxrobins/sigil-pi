@@ -1,0 +1,24 @@
+{
+  "failures": [
+    "competing GPU activity in 1 samples",
+    "another tracked client joined, left or used Metal"
+  ],
+  "stats": {
+    "samples": 501,
+    "competing_samples": 1,
+    "peak_gpu_bytes": 41156542464,
+    "peak_provider_kib": 62585888,
+    "busy_samples": 499,
+    "quiet_seconds": 1201.18,
+    "initial_gpu_bytes": 1349058560,
+    "monitored_peers": 9,
+    "peer_counter_changes": 77
+  },
+  "conditions": {
+    "baseline_sha256": "489240e13efee27125e0dddabf1b871958e88b51c151946c1fa497efb2062ef6",
+    "matched_limits": 32,
+    "llama_slots": 50,
+    "added_provider_flag": "--no-cache-idle-slots"
+  },
+  "interrupted": true
+}

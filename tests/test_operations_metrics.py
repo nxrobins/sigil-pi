@@ -95,6 +95,8 @@ while True:
         break
     request = json.loads(line)
     result = {}
+    if request["method"] == "sigil/enableIO":
+        result = {"version": 1, "slots": request["params"]["slots"]}
     if request["method"] == "tools/call":
         if request["params"]["arguments"]["source"] == "GROW":
             grow()
@@ -176,6 +178,12 @@ def _boot(tmp_path, monkeypatch, during, *, forge_bin=None, env=(),
             self.audit = kwargs["audit"]
             self._mcp = kwargs["mcp"]
 
+    io_client = product_main.ModelIoClient
+
+    def spawn_io(*args, **kwargs):
+        seen.spawn_timeouts.append(kwargs["timeout_s"])
+        return io_client.spawn(*args, **kwargs)
+
     def spawn(binary_path, timeout_s=90.0, generation=0, **kwargs):
         seen.spawn_timeouts.append(timeout_s)
         return runtime_client.ProductionSigilMCP.spawn(
@@ -239,6 +247,7 @@ def _boot(tmp_path, monkeypatch, during, *, forge_bin=None, env=(),
             product_main.toolchain, "verify_binary", lambda path, rev=None: None)
     monkeypatch.setattr(product_main, "threading", SimpleNamespace(Event=ImmediateStop))
     monkeypatch.setattr(product_main, "PiAgent", RecordingAgent)
+    monkeypatch.setattr(product_main, "ModelIoClient", SimpleNamespace(spawn=spawn_io))
     monkeypatch.setattr(product_main, "ProductionSigilMCP", SimpleNamespace(spawn=spawn))
     monkeypatch.setattr(product_main, "ProductScheduler", IdleScheduler)
     monkeypatch.setattr(product_main, "ProductRetentionMonitor", IdleRetention)
@@ -585,6 +594,8 @@ REPORTED = {
     "PI_MAX_TOKENS": ("max_tokens", "1001", 1001),
     "PI_MAX_TOKENS_PER_TURN": ("max_tokens_per_turn", "2000000", 2000000),
     "PI_COMPILER_POOL_SIZE": ("compiler_pool_size", "2", 2),
+    "PI_LLAMA_SLOTS": ("llama_slots", "5", 5),
+    "PI_MODEL_IO_PER_COMPILER": ("model_io_per_compiler", "3", 3),
     "PI_MODEL_HTTP_TIMEOUT_MS": ("model_http_timeout_ms", "59000", 59000),
     "PI_THINKING": ("thinking", "disabled", "disabled"),
     "PI_LLM_RETRIES": ("llm_retries", "1", 1),
@@ -700,6 +711,8 @@ def test_each_reported_setting_is_the_value_its_component_received(
         "max_tokens": agent["max_tokens"],
         "max_tokens_per_turn": service.max_tokens_per_turn,
         "compiler_pool_size": getattr(agent["mcp"], "capacity", 1),
+        "llama_slots": agent["llama_slots"],
+        "model_io_per_compiler": getattr(agent["mcp"], "io_slots", 1),
         "model_http_timeout_ms": agent["http_timeout_ms"],
         "thinking": agent["thinking"],
         "llm_retries": agent["llm_retries"],
@@ -804,6 +817,9 @@ def test_no_secret_or_path_reaches_either_metrics_form(tmp_path, monkeypatch):
     ("PI_MAX_SCHEDULE_BYTES_PER_TENANT", "0"),
     ("PI_MAX_EXPORT_BYTES", "0"),
     ("PI_LLM_RETRIES", "two"),
+    ("PI_LLAMA_SLOTS", "-1"),
+    ("PI_LLAMA_SLOTS", "65"),
+    ("PI_LLAMA_SLOTS", "4"),  # requires concurrent I/O
     ("PI_REQUEST_DEADLINE_SECONDS", "0"),
     ("PI_MAX_CONNECTIONS", "-1"),
     ("PI_PROVIDER_SLOTS", "0"),

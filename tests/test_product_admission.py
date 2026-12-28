@@ -1,5 +1,5 @@
 """Turn admission where the product begins turns: POST /v1/chat and the
-scheduler (product_service.TurnAdmission; its policy is tests/test_turn_admission.py).
+scheduler (product_service.TurnAdmission; its policy is tests/test_fair_turn_admission.py).
 
 A turn the service has no capacity for is refused before it begins: before
 the quota store reserves anything for it and before the agent is asked. A

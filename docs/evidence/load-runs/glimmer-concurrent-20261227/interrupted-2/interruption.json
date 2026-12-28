@@ -1,0 +1,7 @@
+{
+  "passed": false,
+  "interrupted": true,
+  "report_sha256": "dc0adaa80a1ae7f31ff991f28aa337018732729745241f4f1e7a075690c67b5b",
+  "samples_with_other_activity": 289,
+  "peak_gpu_bytes": 82051399680
+}
