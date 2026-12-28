@@ -1,0 +1,19 @@
+{
+  "report_sha256": "aebff2d6256a493d95780a68fa086e0f1cf85e9b7ba62762dce5f1519ce97140",
+  "artifact_sha256": "7e853429e973467a9fe58c05a065e73aaa38d4ed90ad67f51970510a54451cf9",
+  "process_growth": {
+    "rss_bytes": 525897728,
+    "threads": 62,
+    "fds": 128
+  },
+  "passed": false,
+  "failures": [
+    "request error rate 0.166667 is not below 0.005",
+    "worst profile queue p95 is not below 2000 ms",
+    "single_step has 3 continuity_failures",
+    "tool_using has 3 tool_contract_violations",
+    "tool_using has 6 continuity_failures",
+    "9 of 50 load clients completed fewer than 1 successful requests: client 1 (0), client 8 (0), client 12 (0), client 14 (0), client 31 (0), client 35 (0), client 37 (0), client 45 (0), client 47 (0)",
+    "load report is not qualification-eligible"
+  ]
+}

@@ -1,9 +1,15 @@
-# Capacity: the best achievable design (exploration, 2026-11-29)
+# Capacity experiments with v0.5.0 and local Inkling
+
+This historical study covers Inkling on Ollama in November and December 2026.
+Its estimates apply to that provider and workload. On 28 December a different
+configuration with [local Glimmer](evidence/load-measurement-glimmer-recall.md)
+passed the 50-client hour with 6,625 successful turns and 700 successful recall
+checks. The prototype experiments below do not qualify a release.
 
 Draft. It starts from what was measured on 2026-11-28/29 against the
 published v0.5.0 archive, in the exact image the failed 60-minute run used
 (`sigil-pi-h1-drill-amd64:20261112`, Docker Desktop with Rosetta), with the unmodified v0.5.0 harness
-and today's local Inkling (`inkling-2-mini:latest` at `4645c417…`, Ollama 0.40.19). The raw data
+and local Inkling (`inkling-2-mini:latest` at `4645c417…`, Ollama 0.40.19). The raw data
 was kept in a session scratchpad and was lost when the Mac restarted on 2026-12-06, so the
 numbers in this document are the remaining record.
 Reliability ranks first and performance second throughout.
@@ -54,9 +60,9 @@ The provider is the binding constraint on this machine. In 10-minute 50-client r
 (§7.4). Over the hour a call went from about 1.5 s to 3.1–3.9 s:
 - **Decode speed halves after about 20 minutes of sustained load,** from about 95 to 45–55
   tokens/s, whatever the prompt length. After 5 idle minutes the same runner process was back
-  to 85–90. No thermal warning was recorded. The cause is the runner's own GPU memory growing
-  until it fills the Mac's 96 GiB, most likely MLX's buffer cache. Restarting the runner
-  mid-load moved the slowdown 16.5 minutes later, so heat is not the trigger (§7.5).
+  to 85–90. No thermal warning was recorded. The slowdown coincided with allocated GPU
+  memory reaching 96–97 GiB. It recurred 16.5 minutes after a mid-load restart (§7.5).
+  The runs suggest memory pressure played a role. They do not isolate the cause.
 - **Every call re-reads its whole history.** With 50 sessions sharing one serial slot, none of
   2,829 calls hit the prefix cache, so prefill grew from 0.3 s to 0.9 s as history grew.
 - **Replies got only a little longer:** a mean of 112–117 output tokens became 116–167.
@@ -66,21 +72,20 @@ A one-hour run has to be judged against that decaying bound, not the session-sta
 **What the 50-client gate needs.** If every turn were answered at its solo latency (about
 3 s), fifty always-active clients would offer about 1,000 turns per minute. That is offered
 load, not a pass criterion. The criteria ([capacity.md](capacity.md)) need:
-- no failure over 0.5%;
+- a failure rate strictly below 0.5%;
 - at least 26 successes from every client, which is 1,300 turns in the hour, or 21.7 per
   minute sustained;
 - every tool turn calling a tool, and every continuity check recalling its own marker.
 
-**This Mac cannot pass, even with perfect software.**
+**The tested Inkling configuration fell short of the 50-client gate.**
 - **Throughput:** with the provider saturated all hour, every client got 17–18 successes
   (§7.4). Even at the rested decode speed, 26 turns for each of 50 sessions needs about
   4,300 s of provider time in a 3,600 s hour (§7.3).
 - **Answers:** Inkling fails criteria 4 and 5 by itself: 8 tool turns called no tool, and 1
   continuity check failed (§7.1).
-- **Scoring:** today's harness counts a `429` as a failure, so shedding load fails criterion
-  2 on its own. Open PR [nxrobins/sigil-pi#61](https://github.com/nxrobins/sigil-pi/pull/61)
-  scores a `429` as the API defines it: counted, retried, and not a failure. That leaves the
-  per-client floor as the capacity test.
+- **Scoring.** The original v0.5.0 harness counted every `429` as a failure.
+  [PR #61](https://github.com/nxrobins/sigil-pi/pull/61) distinguishes pre-admission
+  refusals from failures during a turn. The per-client floor applies either way.
 
 What software can do is:
 - reach the bound;
@@ -102,9 +107,9 @@ What software can do is:
    API it's an extra round trip and a separate rate limit.
 6. **Every forge recompiles and re-verifies its guest.** That's 0.4 s per model step natively.
 7. **Failures happen after acceptance, which makes them the costly kind.** `502` and `504` may
-   leave a partial transcript, and the API forbids blind retries of them. A `429` is "rejected
-   before the requested operation begins" and is the only retry-safe refusal
-   ([api.md](api.md), "Retries, idempotency, and cancellation"). Overload turned almost every
+   leave a partial transcript, and the API forbids blind retries of them. Only retry a
+   `429` if the service refused the request before the turn began
+   ([API retry rules](api.md)). Overload turned almost every
    request into the unsafe kind.
 
 ## 4. Principles of the best design
@@ -248,7 +253,7 @@ cache prototype were never committed and were lost in the same restart.
 - **A batching server** (continuous batching): aggregate throughput grows with concurrency.
   That needs a serving stack and model build that batch; Ollama's MLX runner doesn't today.
 
-## 6. Recommended path
+## 6. Recommendations from the Inkling experiments
 
 1. **Admission and count bound** in sigil-pi (P1, P5, P7, P9, P10). This works with any provider
    and needs no security change. Use a bounded, fair wait queue sized by the provider's own
@@ -281,11 +286,9 @@ Provider-side numbers come from Ollama's own log: `bench/ollama_busy.py` (busy t
 per-call service time) and `bench/ollama_calls.py` (prefix-cache result, prefill and decode
 per call).
 
-Runs use the harness with `bench/load_test_backoff.patch` applied, so that it honors
-`Retry-After` the way the API contract tells clients to. It counts `429`s apart from measured requests and asks the
-same turn again. The same scoring is proposed for the real harness in
-[nxrobins/sigil-pi#61](https://github.com/nxrobins/sigil-pi/pull/61). Its numbers are for
-comparison only; the unmodified harness stays the qualification tool.
+The experiments used the harness with `bench/load_test_backoff.patch` applied, a copy that
+honored `Retry-After` and counted refusals separately. The numbers support comparisons only.
+Use the unmodified qualification harness and its [scoring rules](capacity.md) for a gate run.
 
 ### 7.1 Admission, 50 clients, one hour
 
@@ -310,8 +313,8 @@ The policy:
 | Provider answers discarded | 36 | 439 | 0 | 0 | 0 |
 | Provider calls in flight, peak | 8 | 143 | 3 | 3 | 3 |
 
-**Reliability is solved by admission.** Every admitted turn succeeded, and every refusal was
-the retry-safe kind.
+**Admission prevented HTTP errors on accepted turns in these runs.** The prototype
+reported every refusal as retry-safe. The answer checks below still found errors.
 
 The hour still failed three criteria:
 - every client got 16–17 successes, against a floor of 26;
@@ -381,7 +384,7 @@ slowed figure predicts 5.5 s at turn 17, against 5.7 s measured.
   including setup. That is more than the hour holds. A perfect schedule would give about 22
   per client.
 - **As the provider actually ran, saturated all hour, it gave 17–18 per client** (§7.4). That
-  is this Mac's ceiling today, whatever the admission policy.
+  was the highest sustained throughput measured with this configuration.
 
 So the floor is out of reach here by about 1.5×. On this machine the decode slowdown is a
 bigger lever than scheduling.
@@ -443,8 +446,8 @@ speculative-decode log lines. The guarded hour is within a few percent.
 - **It isn't heat that macOS reports.** The machine is a Mac Studio, M3 Ultra, 96 GB.
   `pmset -g therm` has no thermal or performance warning on record, the system reported
   thermal pressure 0 at 14:58, and Low Power Mode is off.
-- **The cause is the runner's memory, not heat.** §7.5 finds the step comes as the runner's
-  GPU memory fills the Mac's RAM, and moves when the runner is restarted mid-load.
+- **Memory pressure coincided with the slowdown.** §7.5 shows how the timing changed
+  when the runner restarted under load.
 - **Ollama picks parallelism every time it loads the model,** from free memory: `parallel=2`
   at 13:25 and `parallel=1` at 12:12 and 13:58. A gate run should pin `OLLAMA_NUM_PARALLEL`
   so runs stay comparable.
@@ -458,9 +461,9 @@ levers left on this machine, largest first:
 
 ### 7.5 Where the slowdown comes from
 
-**In short:** the Inkling runner's GPU memory grows until it fills the Mac's 96 GiB of RAM, and
-decode then runs at about half speed. Restarting the runner resets the clock. Heat is not the
-trigger. The likely culprit is MLX's buffer cache, which Ollama 0.40.19 never limits.
+Allocated GPU memory reached 96–97 GiB as decode speed roughly halved. Restarting
+the runner reduced allocations and delayed the slowdown. Growth in MLX's buffer
+cache is one hypothesis. The experiments did not measure that cache directly.
 
 **First run: 50 clients, 25 minutes.** Run on 2026-12-08, 15:32–15:58 PST, with levers `hostcall,admit,nocount,noguard` and digest
 `4645c417…` before and after. The model was loaded fresh with `parallel=1`, and one runner
@@ -504,7 +507,7 @@ floor of 11, and 2 tool turns called no tool.
   - Ollama 0.40.19 calls MLX's `clear_cache` and `set_wired_limit`, but not `set_cache_limit`,
     and has no setting for it.
   - `ioreg` reports the whole GPU, not one process. So on its own this is a close match in
-    time, not proof that the runner holds the memory. The reload test below supplies that.
+    time. The reload test below gives further evidence about the runner's contribution.
 - **The GPU waits rather than only running slower.** GPU busy fell from 96% to about 80% at
   the step. A lower clock alone would keep the GPU busy. Idle time accounts for about 40% of
   the drop, in log terms. The rest is slower work while busy, which could be the clock or
@@ -529,8 +532,8 @@ floor of 11, and 2 tool turns called no tool.
   pro-rated floor of 18.
 - **A confound:** the new runner chose `parallel=2` (the first chose 1), so per-call decode
   speed after the restart mixes calls that shared the GPU with calls that ran alone. The
-  table therefore uses output tokens per minute across all calls, which doesn't depend on
-  parallelism.
+  table therefore uses output tokens per minute across all calls. The change in parallelism
+  can also affect aggregate throughput.
 
 | Minute | Output tokens/min (2-min window) | GPU busy | GPU memory allocated | Compressed | Runner |
 |---:|---:|---:|---:|---:|---|
@@ -550,11 +553,10 @@ minute 20.
 
 - **The step moved with the restart.** It came at minute 32, 16.5 minutes after the restart,
   not at minute 20. Through minutes 16–31 the GPU stayed 95% busy at full output, and the gap
-  at the restart was 3 s. Heat built up over 20 minutes cannot reset in 3 s, so heat or clock
-  limits are not what triggers the step.
-- **The memory is the runner's own.** The restart dropped compressed memory from 38 GiB to
-  0.9 GiB and allocated GPU memory from 84 to 55 GiB. So what macOS had been compressing was
-  the old runner's memory, not other programs'.
+  at the restart was 3 s. GPU clocks and temperature went unmeasured, so the experiment
+  cannot rule out a thermal contribution.
+- **Memory fell on restart.** Compressed memory fell from 38 GiB to 0.9 GiB and allocated
+  GPU memory from 84 to 55 GiB. Both figures are system-wide.
 - **The step comes at the same memory level each time.** In both runs it arrived as allocated
   GPU memory reached 96–97 GiB and compression reached about 40 GiB. Swapping alone is not
   enough: the first runner swapped from minute 13 and was still at full speed at minute 15.
@@ -563,10 +565,7 @@ minute 20.
   pages it needs. These runs can't tell.
 
 **What it means.**
-- **For runs on this Mac:** restarting the runner every 15 minutes would keep it near rested
-  speed for about 3 s and two failed provider calls each time. §7.3 puts rested speed at
-  about 22 successes per client at best, so it still can't reach 26.
-- **The real fix** is to limit MLX's buffer cache in the runner. Ollama exposes no setting for
-  it, so that is a change or a report for Ollama, not for sigil-pi.
-- **`sudo powermetrics`** would still show the GPU clock directly, but the reload test answers
-  the question it was for.
+- The single restart interrupted two provider calls. We did not test periodic restarts.
+  Even the rested-speed estimate in §7.3 gives about 22 successes per client, below 26.
+- To test the cache hypothesis, hold runner parallelism constant, vary the MLX cache
+  limit and measure GPU clocks, temperature and memory alongside throughput.

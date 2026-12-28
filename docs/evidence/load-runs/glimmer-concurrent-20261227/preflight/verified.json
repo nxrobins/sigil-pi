@@ -1,0 +1,21 @@
+{
+  "report_sha256": "1ecbccca4a7c39ac419b1e9b217f932b8d6ce0f2d70ef5b0f23c1f5d3eef15f1",
+  "artifact_sha256": "537d7c17b4ef8a35dbec72608e917b624b2c30e3b4e2b609968a31288ee2faee",
+  "process_growth": {
+    "rss_bytes": 594264064,
+    "threads": 58,
+    "fds": 174
+  },
+  "gpu": {
+    "samples": 48,
+    "competing_samples": 0,
+    "peak_gpu_bytes": 36480942080,
+    "peak_provider_kib": 33957520,
+    "busy_samples": 47
+  },
+  "passed": false,
+  "failures": [
+    "load report is not qualification-eligible",
+    "host and compiler rss_bytes growth exceeds bound"
+  ]
+}
