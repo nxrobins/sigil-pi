@@ -190,9 +190,15 @@ received a transport error, `500`, `502`, or `504`; it should first reconcile st
 export or schedule-list operation, or ask the user before creating another turn. Reusing the
 same request ID correlates logs but does not deduplicate work.
 
-Authenticated `GET` requests are read-only and may be retried. A `429` response is rejected
-before the requested operation begins and may be retried after its `Retry-After` delay. Other
-stable 4xx responses require the caller or its authorization/configuration to change. The host
+Authenticated `GET` requests are read-only and may be retried. Retry a chat `429` after
+`Retry-After` only when it names a refusal code and carries none of the turn headers
+(`Server-Timing`, `X-Sigil-Tool-Calls`, `X-Sigil-Retries`). Even an empty or malformed header
+rules out replay. Never retry `turn_token_budget_exhausted`, even if headers are missing. A chat
+turn can also end in a `429` after it began: `turn_token_budget_exhausted`, or
+`token_quota_exceeded` when the daily quota runs out between model attempts. That response
+carries those headers, and the turn's user message, its completed steps and the tokens it has
+already spent are kept and charged, so it is not replay-safe: reconcile with the session export
+before asking again, as for a `502`. Other stable 4xx responses require the caller or its authorization/configuration to change. The host
 retries generation calls only for transient `429`/5xx failures, `408` responses or
 transport failures.
 The retry budget, remaining time, token quota and available provider capacity
