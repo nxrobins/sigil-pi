@@ -49,7 +49,9 @@ A run passes only if every condition below is true:
    the requested operation begins (`docs/api.md`), so its client waits its `Retry-After` and
    asks for the same turn again, and the report counts the refusal apart, by error code, for
    each profile and each client. Such a refusal names its error code and carries none of the
-   turn's telemetry. A `429` from inside a turn carries that telemetry and is a failure: the
+   turn's telemetry headers. An empty or malformed header still counts as present.
+   The harness always counts `turn_token_budget_exhausted` as a failure even if headers
+   are missing. A `429` from inside a turn carries that telemetry and is a failure: the
    turn's token ceiling (`turn_token_budget_exhausted`) or a daily token quota reached
    between model attempts, after the user message and completed steps were saved. So is a
    `429` that names no error code. Refusing turns cannot stand in for serving them: every

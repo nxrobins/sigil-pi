@@ -550,6 +550,23 @@ def test_a_429_from_inside_a_turn_is_a_failure_and_never_asked_again(monkeypatch
     assert single["refusals"] == {} and client["refusals"] == 0
 
 
+@pytest.mark.parametrize("code, headers", [
+    ("turn_token_budget_exhausted", {}),
+    ("token_quota_exceeded", {"Server-Timing": "queue;dur=bad"}),
+    ("tenant_busy", {"Server-Timing": ""}),
+])
+def test_a_429_with_ambiguous_telemetry_is_never_replayed(monkeypatch, code, headers):
+    def failure():
+        return _http_error(429, code, retry_after="0", headers=headers)
+
+    single, _, client, asked = _run_client(monkeypatch, ["READY", failure(), "SINGLE_OK"])
+    assert asked[1] != asked[2]
+    assert single["requests"] == 2 and single["statuses"] == {"200": 1, "429": 1}
+    assert single["refusals"] == {} and client["refusals"] == 0
+    _, seed_failures, client, asked = _run_client(monkeypatch, [failure(), _MARKER])
+    assert seed_failures == 1 and asked[0] != asked[1] and client["refusals"] == 0
+
+
 def test_a_setup_turn_refused_from_inside_is_a_setup_failure_and_never_asked_again(monkeypatch):
     _, seed_failures, client, asked = _run_client(
         monkeypatch, [_in_turn_429("turn_token_budget_exhausted"), _MARKER])

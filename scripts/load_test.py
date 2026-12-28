@@ -46,12 +46,7 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 ERROR_CODE_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 # docs/capacity.md criterion 8 names this counter, as /v1/metrics reports it.
 REPLACEMENT_COUNTER = "runtime_unhealthy_replacements_total"
-# docs/api.md: a 429 without a chat turn's telemetry "was rejected before the
-# requested operation began, and may be retried after its `Retry-After`
-# delay"; one from inside a turn is not replay-safe. So a 429 refused before
-# its turn began (_refused says which are) is no measured request: its client
-# waits as asked and asks for the same turn again, and the report counts the
-# refusal apart, by its error code (docs/capacity.md, criterion 2).
+# Only pre-admission refusals can be retried (docs/api.md). See _refused.
 RETRY_SAFE_STATUS = 429
 
 
@@ -442,6 +437,9 @@ def _request(origin, path, token, timeout, *, payload=None):
         "retries": counts["retries"],
         "reply": reply if isinstance(reply, str) else "",
         "body": decoded,
+        # A malformed or empty header still rules out replay.
+        "has_turn_headers": any(name in response_headers for name in (
+            "Server-Timing", "X-Sigil-Tool-Calls", "X-Sigil-Retries")),
         "retry_after": response_headers.get("Retry-After"),
     }
 
@@ -455,10 +453,10 @@ def _refused(result):
     asked again, it would run twice. A 429 that names no error code is a
     malformed response. Both are measured failures (docs/capacity.md 2)."""
     code = _error_code(result["body"])
-    return (result["status"] == RETRY_SAFE_STATUS and code is not None
+    return (result["status"] == RETRY_SAFE_STATUS
+            and code not in (None, "turn_token_budget_exhausted")
             and result["failure_class"] == code
-            and result["queue_ms"] is None and result["tool_calls"] is None
-            and result["retries"] is None)
+            and not result["has_turn_headers"])
 
 
 def _back_off(result, deadline):

@@ -876,11 +876,11 @@ def test_load_harness_scores_a_429_as_the_api_defines_it():
     def flat(path):
         return " ".join((PI_ROOT / path).read_text().split())
     api = flat("docs/api.md")
-    rule = ("A `429` that carries none of a chat turn's `Server-Timing`, "
-            "`X-Sigil-Tool-Calls` and `X-Sigil-Retries` headers was rejected before "
-            "the requested operation began, and may be retried after its "
-            "`Retry-After` delay")
+    rule = ("Retry a chat `429` after `Retry-After` only when it names a refusal code "
+            "and carries none of the turn headers "
+            "(`Server-Timing`, `X-Sigil-Tool-Calls`, `X-Sigil-Retries`).")
     assert rule in api, "the API contract lost the rule the load harness scores a 429 by"
+    assert "Never retry `turn_token_budget_exhausted`, even if headers are missing." in api
     assert "A chat turn can also end in a `429` after it began" in api, (
         "the API contract no longer says which 429s are not replay-safe")
     assert "A `429` response is rejected before the requested operation begins" not in api, (
