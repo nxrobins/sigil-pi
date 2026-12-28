@@ -676,8 +676,13 @@ class TurnAdmission:
     back, every key starts level, counting only the turns it has in flight, so turns taken
     while nobody waited are never held against anyone. While contention lasts,
     a key that was away (nothing in flight and not back within the grace of
-    when it was due, or of when its last turn ended) starts level with the
-    lowest count in line, owed nothing for the time it was gone. A key still
+    when it was due, or of when its last turn ended) is lifted to where the
+    line stands, owed nothing for the time it was gone. Where the line stands
+    is the highest the lowest count in line has been while contention lasts,
+    not the lowest count now: a key still present and behind it is owed turns
+    by every key level with the line, a newcomer included. Being away only
+    lifts: a key that left ahead of the line keeps its lead, so staying away
+    does not forgive turns it took while others waited. A key still
     present keeps its count: a client whose only turn was in flight while
     others were admitted is owed those turns, not forgiven them. A key not
     heard from for longer than the longest wait it could be told, plus the
@@ -719,8 +724,11 @@ class TurnAdmission:
         self._line = {}
         self._tenants = {}           # tenant -> _AdmissionShare
         self._sessions = {}          # (tenant, session) -> _AdmissionShare
-        self._floor = 0              # where a tenant that was away starts
-        self._session_floors = {}    # tenant -> where its sessions that were away start
+        # Where a tenant that was away is lifted to, and per tenant where its
+        # sessions that were away are: the highest the lowest count in line has
+        # been while contention lasts. Never lowered until contention ends.
+        self._floor = 0
+        self._session_floors = {}
         # Until when some refused key may still come back: turns are
         # contended, and the counts mean something, until then.
         self._contended_until = -math.inf

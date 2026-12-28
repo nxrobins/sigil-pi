@@ -86,8 +86,12 @@ begins when one more would only queue (`TurnAdmission` in `product_service.py`; 
   tenant ahead of a tenant waiting for a slot, nor to a session ahead of one of its tenant's
   sessions that waits. Fairness is owed only while turns are contended: when contention
   begins every key starts level, so turns taken while nobody waited are never held against
-  anyone, and a key that was away starts level with the line. A key still present keeps its
-  count, so a client whose only turn was in flight is owed the turns others took meanwhile.
+  anyone, and a key that was away is lifted to where the line stands, owed nothing for the
+  time it was gone. Where the line stands is the highest its lowest count has been while
+  contention lasts, so a newcomer starts level with the line, not with a key that is owed
+  turns. Being away only lifts: a key that left while ahead keeps its lead, so staying away
+  does not forgive turns it took while others waited. A key still present keeps its count, so
+  a client whose only turn was in flight is owed the turns others took meanwhile.
 - **Retry-After.** A key ahead of the line is told the turns it owes at the time a turn takes
   to leave (a moving average of admitted turns over the turns in flight, by Little's law),
   capped at the turn deadline. A key in line is told a random whole number of seconds up to

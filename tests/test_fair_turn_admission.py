@@ -173,6 +173,55 @@ def test_a_key_new_to_a_busy_service_starts_level_with_the_line():
     _admit(admission, "A")                      # so it gives way to the line
 
 
+def test_a_key_that_left_ahead_of_the_line_is_not_forgiven_its_lead():
+    """Being away only lifts a key to where the line stands. Lowered to it,
+    a key that left while ahead of a key in line would come back level and
+    take a second turn before that key had its first."""
+    clock = Clock()
+    admission = _admission(clock)
+    _admit(admission, "H1")                     # two long turns hold two slots
+    _admit(admission, "H2")
+    ahead = _admit(admission, "A")
+    behind = _refused(admission, "B")           # contention begins: A 1, B 0
+    ahead.leave()
+    owes = _refused(admission, "A")             # ahead of B, so not in line
+    third = _admit(admission, "W")              # level with B: the slot is W's
+    away = clock.now + owes + TurnAdmission.RETURN_GRACE_S
+    while clock.now <= away:                    # B stays in line, still with none
+        clock.advance(behind)
+        behind = _refused(admission, "B")
+    third.leave()
+    _refused(admission, "A")                    # away, and still ahead of B
+    clock.advance(behind)
+    _admit(admission, "B")
+
+
+def test_a_key_new_to_a_contended_service_gives_way_to_a_key_owed_turns():
+    """Where the line stands is the highest its lowest count has been while
+    contention lasts, not its lowest count now. A key still present whose turn
+    ran while the line took theirs is behind the line and owed turns by every
+    key level with it, a newcomer included. Started level with that key
+    instead, the newcomer would take the turn it is owed."""
+    clock = Clock()
+    admission = _admission(clock)
+    owed = _admit(admission, "P")               # P's turn runs while the line moves
+    _admit(admission, "H")
+    turn = _admit(admission, "X")
+    _refused(admission, "A")                    # contention begins: P, H, X 1, A 0
+    for leaving, arriving in (("X", "A"), ("A", "X"), ("X", "A")):
+        turn.leave()
+        turn = _admit(admission, arriving)
+        _refused(admission, leaving)
+    turn.leave()                                # A 2 in flight leaves, X 2 in line
+    newcomer = _admit(admission, "Y")           # starts at the line's 2
+    owed.leave()                                # P's turn ends at 1
+    _admit(admission, "X")                      # the slot is taken first
+    _refused(admission, "P")                    # P, behind the line, waits in it
+    newcomer.leave()
+    _refused(admission, "N")                    # a free slot, but P is owed it
+    _admit(admission, "P")
+
+
 def test_turns_a_key_took_while_nobody_waited_do_not_hold_it_back_later():
     """The prototype's line started where its lowest count was, so a tenant
     served alone for a while was ahead of every newcomer by every turn it had
