@@ -1,0 +1,24 @@
+{
+  "clock": "UTC",
+  "initial_server_started": "2026-12-26T10:06:19Z",
+  "full_run_log_first_line": 1470,
+  "events": [
+    {
+      "time": "2026-12-26T10:21:03Z",
+      "observation": "Another Glimmer process was active on the host during the deadline failures. GPU access was shared."
+    },
+    {
+      "time_approx": "2026-12-26T10:34:36Z",
+      "server_elapsed": "28m16.709s",
+      "observation": "28.16.708.660 E error: Insufficient Memory (00000008:kIOGPUCommandBufferCallbackErrorOutOfMemory)"
+    },
+    {
+      "time": "2026-12-26T10:36:29Z",
+      "observation": "Restarted only the test provider with identical settings. The service, clients, state, harness and clock continued."
+    }
+  ],
+  "provider_log_sha256": {
+    "glimmer4.log": "9b0e9c3e451a6330a39b9cacf51f5f6a8e7fb12e22d869ba9939cde16f2123c5",
+    "glimmer4-restart1.log": "5563295fe7125d191cf33f0f6e8bde4637b7d69e5e480bdeca8e40c8231b6bea"
+  }
+}

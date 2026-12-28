@@ -1,0 +1,56 @@
+[
+  {
+    "time_utc": "2026-12-27T19:08:47.611246+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 56
+    }
+  },
+  {
+    "time_utc": "2026-12-27T19:09:47.616080+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 165
+    }
+  },
+  {
+    "time_utc": "2026-12-27T19:10:47.626732+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 274
+    }
+  },
+  {
+    "time_utc": "2026-12-27T19:11:47.635074+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 376
+    }
+  },
+  {
+    "time_utc": "2026-12-27T19:12:47.646374+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 466
+    }
+  },
+  {
+    "time_utc": "2026-12-27T19:13:47.657426+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 575
+    }
+  },
+  {
+    "time_utc": "2026-12-27T19:14:47.669015+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 690
+    }
+  },
+  {
+    "time_utc": "2026-12-27T19:15:47.687332+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 789
+    }
+  },
+  {
+    "time_utc": "2026-12-27T19:15:51.811044+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 810
+    }
+  }
+]

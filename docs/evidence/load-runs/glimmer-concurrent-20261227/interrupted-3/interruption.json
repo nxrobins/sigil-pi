@@ -1,0 +1,10 @@
+{
+  "passed": false,
+  "interrupted": true,
+  "report_sha256": "184174239f0c5f1100c612da8e2b204f0c50b28166a1c3b424c17630b7627221",
+  "samples_with_other_activity": 390,
+  "peak_gpu_bytes": 83068633088,
+  "provider_exit": -6,
+  "provider_error": "server-context.cpp:4541 pos_min == -1, but n_past > 0",
+  "context_available": false
+}

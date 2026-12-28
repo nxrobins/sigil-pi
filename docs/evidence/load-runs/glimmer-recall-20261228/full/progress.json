@@ -1,0 +1,368 @@
+[
+  {
+    "time_utc": "2026-12-28T04:34:45.321785+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 75
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:35:45.325684+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 269
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:36:45.330042+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 421
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:37:45.342692+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 546
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:38:45.356344+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 696
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:39:45.370418+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 800
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:40:45.387285+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 921
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:41:45.407593+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 1046
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:42:45.427840+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 1150
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:43:45.441726+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 1250
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:44:45.462054+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 1375
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:45:45.468049+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 1487
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:46:45.489862+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 1597
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:47:45.509886+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 1721
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:48:45.525994+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 1850
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:49:45.550933+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 1972
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:50:45.573266+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 2100
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:51:45.600379+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 2221
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:52:45.628442+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 2351
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:53:45.657544+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 2447
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:54:45.685479+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 2597
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:55:45.709963+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 2722
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:56:45.990046+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 2837
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:57:46.015648+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 2947
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:58:46.036562+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 3051
+    }
+  },
+  {
+    "time_utc": "2026-12-28T04:59:46.049762+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 3160
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:00:46.070243+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 3272
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:01:46.090262+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 3376
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:02:46.122037+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 3497
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:03:46.150485+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 3575
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:04:46.182145+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 3697
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:05:46.204261+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 3798
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:06:46.231861+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 3922
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:07:46.268613+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 4022
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:08:46.292404+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 4123
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:09:46.328028+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 4247
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:10:46.361065+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 4323
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:11:46.392107+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 4423
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:12:46.424892+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 4548
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:13:46.456988+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 4623
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:14:46.488727+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 4748
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:15:46.515910+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 4823
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:16:46.539507+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 4923
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:17:46.560894+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 5027
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:18:46.593463+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 5123
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:19:46.624920+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 5224
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:20:46.655131+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 5299
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:21:46.683356+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 5423
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:22:46.718590+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 5499
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:23:46.752561+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 5599
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:24:46.788284+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 5700
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:25:46.818101+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 5805
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:26:46.853396+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 5901
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:27:46.890161+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 6026
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:28:46.937617+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 6101
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:29:46.974307+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 6201
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:30:47.011106+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 6300
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:31:47.055839+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 6375
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:32:47.091316+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 6476
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:33:47.127029+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 6597
+    }
+  },
+  {
+    "time_utc": "2026-12-28T05:34:36.686796+00:00",
+    "cumulative_statuses_including_setup": {
+      "200": 6675
+    }
+  }
+]

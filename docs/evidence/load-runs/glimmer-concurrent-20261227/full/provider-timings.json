@@ -1,0 +1,130 @@
+{
+  "source_sha256": "bf77034cf3414b029002fe004cdac09b31b14ef5240d4b4e7d1e350d01009a37",
+  "totals": {
+    "launches": 3694,
+    "cancellations": 2667,
+    "releases": 3694,
+    "reported_prompt_timings": 1035,
+    "cache_evictions": 1679
+  },
+  "matched_cancellations": 2666,
+  "median_launch_to_cancel_seconds": 58.505,
+  "cancellations_after_55_to_65_seconds": 2345,
+  "by_provider_uptime": [
+    {
+      "start_minute": 0,
+      "launches": 480,
+      "cancellations": 50,
+      "releases": 431,
+      "reported_prompt_timings": 381,
+      "cache_evictions": 391,
+      "median_timed_prompt_tokens": 34
+    },
+    {
+      "start_minute": 5,
+      "launches": 460,
+      "reported_prompt_timings": 368,
+      "releases": 459,
+      "cache_evictions": 680,
+      "cancellations": 102,
+      "median_timed_prompt_tokens": 30.0
+    },
+    {
+      "start_minute": 10,
+      "releases": 255,
+      "launches": 255,
+      "cancellations": 246,
+      "reported_prompt_timings": 1,
+      "median_timed_prompt_tokens": 493
+    },
+    {
+      "start_minute": 15,
+      "cancellations": 226,
+      "releases": 278,
+      "launches": 278,
+      "reported_prompt_timings": 53,
+      "cache_evictions": 38,
+      "median_timed_prompt_tokens": 30
+    },
+    {
+      "start_minute": 20,
+      "cancellations": 231,
+      "releases": 264,
+      "launches": 263,
+      "reported_prompt_timings": 33,
+      "cache_evictions": 37,
+      "median_timed_prompt_tokens": 30
+    },
+    {
+      "start_minute": 25,
+      "cancellations": 229,
+      "launches": 262,
+      "releases": 261,
+      "cache_evictions": 65,
+      "reported_prompt_timings": 33,
+      "median_timed_prompt_tokens": 30
+    },
+    {
+      "start_minute": 30,
+      "reported_prompt_timings": 44,
+      "releases": 269,
+      "launches": 268,
+      "cancellations": 224,
+      "cache_evictions": 67,
+      "median_timed_prompt_tokens": 19.0
+    },
+    {
+      "start_minute": 35,
+      "reported_prompt_timings": 25,
+      "releases": 257,
+      "launches": 258,
+      "cancellations": 234,
+      "cache_evictions": 74,
+      "median_timed_prompt_tokens": 19
+    },
+    {
+      "start_minute": 40,
+      "cancellations": 227,
+      "releases": 268,
+      "launches": 268,
+      "reported_prompt_timings": 42,
+      "cache_evictions": 68,
+      "median_timed_prompt_tokens": 19.0
+    },
+    {
+      "start_minute": 45,
+      "cancellations": 228,
+      "reported_prompt_timings": 37,
+      "releases": 261,
+      "launches": 261,
+      "cache_evictions": 71,
+      "median_timed_prompt_tokens": 19
+    },
+    {
+      "start_minute": 50,
+      "cancellations": 240,
+      "releases": 253,
+      "launches": 253,
+      "cache_evictions": 59,
+      "reported_prompt_timings": 14,
+      "median_timed_prompt_tokens": 19.0
+    },
+    {
+      "start_minute": 55,
+      "releases": 250,
+      "launches": 250,
+      "cache_evictions": 58,
+      "cancellations": 247,
+      "median_timed_prompt_tokens": null
+    },
+    {
+      "start_minute": 60,
+      "cancellations": 183,
+      "releases": 188,
+      "launches": 138,
+      "cache_evictions": 71,
+      "reported_prompt_timings": 4,
+      "median_timed_prompt_tokens": 1107.5
+    }
+  ]
+}

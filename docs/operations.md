@@ -123,10 +123,19 @@ until its deadline. Per-client limits need a proxy.
   with `502 agent_failure`. `adaptive` is refused by Opus 4.5, Sonnet 4.5 and Haiku 4.5,
   `disabled` by Opus 5.5, Sonnet 5.5, Fable and Mythos, `between_tools` by every model but
   Sonnet 5.5.
-- `PI_LLM_RETRIES` (default `2`): host-side retries of a model call that failed with `408`,
-  `429`, a 5xx or a transport error, the first after 0.5 s and each next one after four times
-  the wait before it. A grant denial or another 4xx is never retried. `0` turns retries off and a negative value fails startup. Each retry is admitted
-  against the token quotas as its own attempt.
+- `PI_LLM_RETRIES` (default `2`) is the maximum number of retries for a model
+  generation that failed with `408`, `429`, a 5xx or a transport error. A grant
+  denial or another 4xx is never retried. Zero disables retries. A negative value
+  fails startup. Backoff starts at 0.5 s and grows fourfold. The remaining turn
+  time must cover both backoff and the duration of the previous attempt. Each
+  dispatch needs its own token reservation. A rejected reservation does not
+  count as a retry.
+  With concurrent SIGIL I/O, each worker adds up to 50% random jitter to each
+  delay. Waiting first attempts take precedence. Retries use spare generation
+  capacity and a shared allowance of one retry per eight successful first
+  attempts. The allowance starts full and holds one retry per eight available
+  generation slots, rounded up, with a minimum of two. Exhaustion returns the original
+  failure. Backoff holds no generation permit or compiler lane.
 - `PI_SYSTEM` (unset by default) and `PI_SYSTEM_FILE` (default `AGENTS.md` beside
   `product_main.py`, read only if it exists) make up the system prompt: `PI_SYSTEM` first,
   then the file. It is sent with every model request, so its size counts against every turn's
@@ -188,9 +197,66 @@ and substitutes it in its HTTP shim. The compiler's environment carries no `PI_*
   invalid, conflicting or oversized length, or a body that ends before it, is
   `400 invalid_content_length`.
 - `PI_COMPILER_POOL_SIZE` (default `4`, maximum `32`) independently supervised compiler
-  processes per product worker, warmed concurrently before readiness. Each compiler runs
-  one forge at a time; separate sessions
-  can overlap. Same-session ordering is unchanged. Setting `1` restores serial execution.
+  processes per product worker, warmed concurrently before readiness. Set both pool
+  size and model I/O per compiler to `1` for serial execution.
+- `PI_MODEL_IO_PER_COMPILER` defaults to `1`. Values from `2` through `16` opt into
+  concurrent, bounded HTTP forges in SIGIL. Pool size times this value sets the
+  transport ceiling and cannot exceed 64. Check `model_io_per_compiler`
+  in effective settings. Each slot adds a SIGIL execution thread and a transport
+  thread. Size the provider and memory for the total concurrency before enabling.
+  The startup handshake must confirm the requested capacity. Compilation and
+  non-model forges stay serial per compiler. With four compilers, two take
+  local work while all four accept model calls. The token-count and reply
+  parsers share the first healthy compiler to avoid duplicate compiled
+  copies. Tools can use either local compiler. Larger pools use half the
+  compilers rounded up for local work. A smaller pool uses up to two.
+  Sessions retain their ordering.
+  Concurrent workers track generation capacity separately from token counts,
+  tools and parsing. Each worker starts with up to eight simultaneous
+  generations to stagger cold prompts. Each successful generation opens
+  another place until the first overload or the transport ceiling.
+  An explicit overload response (429, 503 or 529) reduces the generation
+  window to three quarters, rounded down with a minimum of one. When
+  `PI_LLAMA_SLOTS` is off, a transient failure after at least 90% of the
+  configured HTTP timeout also triggers this reduction. A slow generation
+  on a dedicated slot leaves the other slots available. Outstanding requests
+  from the same burst cannot reduce it again. A window of successful calls
+  restores one place at a time up to the original ceiling. Queue time includes
+  this wait, even on expiry. The turn deadline continues to run.
+  If a caller times out after submission, its slot stays reserved until SIGIL
+  responds or the compiler exits. The response is discarded, with no automatic
+  replay by the transport. A broken stream or a stalled compiler can still
+  fail all outstanding requests on that compiler.
+- `PI_LLAMA_SLOTS` defaults to `0` (off). For a dedicated llama.cpp server
+  that accepts `id_slot` on the Messages and count endpoints, set this to
+  the server's physical slot count (1 to 64). Requires concurrent SIGIL I/O.
+  Use one app worker per dedicated provider. Independent workers cannot
+  coordinate slot ownership. Whole-turn admission is bounded by the smaller
+  of the provider slot count and the transport ceiling.
+  The worker reserves a slot throughout a turn
+  and prefers the same slot next time. Unused slots are chosen before
+  recycling the least recently released slot. Only the numeric slot travels
+  with the request. Full messages still pass through SIGIL every time.
+  Slot reuse is a prompt processing optimization. Authorization, session
+  isolation and billing continue to use the original tenant and transcript.
+  Leave it off for other providers.
+  With the exact model alias `Muse-Glimmer-1.5-30B-Q8_0.gguf`,
+  `PI_THINKING=disabled` and only local read tools advertised
+  (`read_file`, `list_dir`, `list_tree`, `grep_file`, `grep_tree`), this
+  also selects compact JSON decisions. Use llama.cpp b13562 with assistant
+  prefill support. Glimmer chooses a reply or one action and its arguments.
+  Each subsequent action needs its own model step. The worker sends the
+  tool descriptions in the system message and renders single calls as
+  JSON for replay. A constant space in the optional reasoning field keeps
+  the assistant header identical on prefill and replay. It contains no
+  model reasoning. Results retain their provider role and carry an explicit
+  success flag so an empty result is unambiguous. Both additions count
+  towards input limits. Storage keeps the original tool use and result pairs. Only one complete, validated decision
+  can dispatch a tool. Invalid decisions fail the turn and retain the
+  provider charge. There is no second generation to repair them. If encoding
+  would exceed the existing system or history byte limit, the worker uses
+  the native format before token counting and generation. Turning
+  off slot routing restores native Messages for this model.
 - `PI_MODEL_HTTP_TIMEOUT_MS` (default and maximum `60000`) is SIGIL's total deadline for
   one provider HTTP request, including headers and the complete body, capped by the turn's
   remaining time. It applies to counting and generation. The runtime must advertise
@@ -219,8 +285,8 @@ and substitutes it in its HTTP shim. The compiler's environment carries no `PI_*
   is admitted for the whole cap, so it also sets how much of `PI_MAX_TOKENS_PER_TURN` and
   the daily quota one attempt needs.
 
-All product numeric limits must be positive (`PI_LLM_RETRIES` may be `0`); invalid values
-fail startup. Product startup refuses `PI_SECRET_*` and `PI_NET_ALLOWLIST`, which would give
+Numeric settings must be positive except that `PI_LLM_RETRIES` and
+`PI_LLAMA_SLOTS` may be `0`. Invalid values fail startup. Product startup refuses `PI_SECRET_*` and `PI_NET_ALLOWLIST`, which would give
 every tenant's tools the same credentials and hosts: name secrets in a principal's
 `"secrets"` and hosts in its `"net_allowlist"` in `PI_AUTH_FILE`. A principal whose policy
 names no host cannot use `fetch`; a policy naming a secret its tenant has no value for stops

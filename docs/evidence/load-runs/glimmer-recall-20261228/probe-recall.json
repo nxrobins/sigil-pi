@@ -1,0 +1,171 @@
+{
+  "rows": [
+    {
+      "case": "setup",
+      "exact": true,
+      "calls": 0,
+      "tools_ok": true,
+      "metered": true,
+      "seconds": 1.805,
+      "input_tokens": 419,
+      "output_tokens": 5
+    },
+    {
+      "case": "setup",
+      "exact": true,
+      "calls": 0,
+      "tools_ok": true,
+      "metered": true,
+      "seconds": 1.343,
+      "input_tokens": 420,
+      "output_tokens": 5
+    },
+    {
+      "case": "first",
+      "exact": true,
+      "calls": 0,
+      "tools_ok": true,
+      "metered": true,
+      "seconds": 0.703,
+      "input_tokens": 452,
+      "output_tokens": 25
+    },
+    {
+      "case": "first",
+      "exact": true,
+      "calls": 0,
+      "tools_ok": true,
+      "metered": true,
+      "seconds": 0.706,
+      "input_tokens": 453,
+      "output_tokens": 25
+    },
+    {
+      "case": "tool",
+      "exact": true,
+      "calls": 1,
+      "tools_ok": true,
+      "metered": true,
+      "seconds": 1.323,
+      "input_tokens": 1075,
+      "output_tokens": 32
+    },
+    {
+      "case": "tool",
+      "exact": true,
+      "calls": 1,
+      "tools_ok": true,
+      "metered": true,
+      "seconds": 1.361,
+      "input_tokens": 1077,
+      "output_tokens": 33
+    },
+    {
+      "case": "repeat",
+      "exact": true,
+      "calls": 0,
+      "tools_ok": true,
+      "metered": true,
+      "seconds": 0.594,
+      "input_tokens": 613,
+      "output_tokens": 25
+    },
+    {
+      "case": "repeat",
+      "exact": true,
+      "calls": 0,
+      "tools_ok": true,
+      "metered": true,
+      "seconds": 0.591,
+      "input_tokens": 615,
+      "output_tokens": 25
+    },
+    {
+      "case": "change",
+      "exact": true,
+      "calls": 0,
+      "tools_ok": true,
+      "metered": true,
+      "seconds": 0.6,
+      "input_tokens": 690,
+      "output_tokens": 6
+    },
+    {
+      "case": "change",
+      "exact": true,
+      "calls": 0,
+      "tools_ok": true,
+      "metered": true,
+      "seconds": 0.6,
+      "input_tokens": 694,
+      "output_tokens": 6
+    },
+    {
+      "case": "updated",
+      "exact": true,
+      "calls": 0,
+      "tools_ok": true,
+      "metered": true,
+      "seconds": 0.687,
+      "input_tokens": 724,
+      "output_tokens": 22
+    },
+    {
+      "case": "updated",
+      "exact": true,
+      "calls": 0,
+      "tools_ok": true,
+      "metered": true,
+      "seconds": 0.69,
+      "input_tokens": 728,
+      "output_tokens": 24
+    },
+    {
+      "case": "original",
+      "exact": true,
+      "calls": 0,
+      "tools_ok": true,
+      "metered": true,
+      "seconds": 0.603,
+      "input_tokens": 775,
+      "output_tokens": 25
+    },
+    {
+      "case": "original",
+      "exact": true,
+      "calls": 0,
+      "tools_ok": true,
+      "metered": true,
+      "seconds": 0.602,
+      "input_tokens": 781,
+      "output_tokens": 25
+    },
+    {
+      "case": "unrelated",
+      "exact": true,
+      "calls": 0,
+      "tools_ok": true,
+      "metered": true,
+      "seconds": 0.512,
+      "input_tokens": 829,
+      "output_tokens": 5
+    },
+    {
+      "case": "unrelated",
+      "exact": true,
+      "calls": 0,
+      "tools_ok": true,
+      "metered": true,
+      "seconds": 0.512,
+      "input_tokens": 835,
+      "output_tokens": 5
+    }
+  ],
+  "forges": {
+    "token_count": 18,
+    "parse": 36,
+    "llm": 18,
+    "tool:list_dir": 2
+  },
+  "audit_ok": true
+}
