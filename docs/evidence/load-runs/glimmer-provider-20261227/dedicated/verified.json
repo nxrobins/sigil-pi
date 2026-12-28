@@ -1,0 +1,34 @@
+{
+  "report_sha256": "975f1b3d355b8607be77309bb15f6f02d4c4a54b39f7fdb515c5070b2623f15e",
+  "artifact_sha256": "1a6e9b1530ecc3ab0be314574f9bc1c2ef50d3bbc694b24d6341e92da7e7ada7",
+  "process_growth": {
+    "rss_bytes": 551075840,
+    "threads": 59,
+    "fds": 186
+  },
+  "gpu": {
+    "samples": 1766,
+    "competing_samples": 0,
+    "peak_gpu_bytes": 39867809792,
+    "peak_provider_kib": 71811840,
+    "busy_samples": 1754,
+    "quiet_seconds": 1200.44,
+    "initial_gpu_bytes": 986185728,
+    "monitored_peers": 8,
+    "peer_counter_changes": 0
+  },
+  "passed": false,
+  "failures": [
+    "request error rate 0.135563 is not below 0.005",
+    "tool_using has 1281 tool_contract_violations",
+    "tool_using has 125 continuity_failures",
+    "25 of 50 load clients completed fewer than 26 successful requests: client 1 (8), client 3 (5), client 5 (5), client 7 (6), client 9 (8), client 11 (17), client 13 (10), client 15 (8), client 17 (8), client 19 (10) and 15 more",
+    "load profile tool_using has tool_contract_violations",
+    "host and compiler rss_bytes growth exceeds bound"
+  ],
+  "conditions": {
+    "baseline_sha256": "489240e13efee27125e0dddabf1b871958e88b51c151946c1fa497efb2062ef6",
+    "matched_limits": 32,
+    "llama_slots": 50
+  }
+}

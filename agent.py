@@ -34,6 +34,7 @@ reply's stop_reason, each only when the response carries the field.
 """
 import fcntl
 import collections.abc
+from contextlib import contextmanager
 import hashlib
 import hmac
 import inspect
@@ -55,8 +56,11 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import glimmer_tools
 import toolchain
 from runtime_client import RuntimePool
+from model_io import ModelIoPool
+from provider_admission import ProviderWindow
 
 PI_ROOT = Path(__file__).resolve().parent
 
@@ -1688,6 +1692,52 @@ class PiMemory:
         self._close_pipes()
 
 
+class _TurnQueue:
+    """Admit whole turns FIFO so later token counts cannot starve replies.
+
+    A turn owns a place, never a particular compiler. RuntimePool still
+    chooses a healthy connection for each forge and supervises it separately.
+    """
+
+    def __init__(self, capacity, llama_slots=0):
+        self.available = min(capacity, llama_slots or capacity)
+        # Insertion order is least recently released first. Only idle slots
+        # appear here. The key used for affinity is the internal session ID.
+        self.idle_slots = dict.fromkeys(range(llama_slots))
+        self.waiters = collections.deque()
+        self.changed = threading.Condition()
+
+    def acquire(self, deadline, session=None):
+        ticket = object()
+        with self.changed:
+            self.waiters.append(ticket)
+            try:
+                while True:
+                    left = None if deadline is None else deadline - time.monotonic()
+                    if left is not None and left <= 0:
+                        raise TimeoutError("turn deadline exceeded waiting for compiler capacity")
+                    if self.available and self.waiters[0] is ticket:
+                        self.available -= 1
+                        if not self.idle_slots:
+                            return None
+                        slot = next((i for i, owner in self.idle_slots.items()
+                                     if owner == session), next(iter(self.idle_slots)))
+                        del self.idle_slots[slot]
+                        return slot
+                    self.changed.wait(left)
+            finally:
+                self.waiters.remove(ticket)
+                if self.available and self.waiters:
+                    self.changed.notify_all()
+
+    def release(self, slot=None, session=None):
+        with self.changed:
+            if slot is not None:
+                self.idle_slots[slot] = session
+            self.available += 1
+            self.changed.notify_all()
+
+
 class PiAgent:
     def __init__(self, endpoint, api_key, store, sandbox_root, manifest_path=None,
                  model="claude-sonnet-5", max_tokens=DEFAULT_MAX_TOKENS, mcp=None,
@@ -1696,7 +1746,7 @@ class PiAgent:
                  max_tool_result_bytes=MAX_TOOL_RESULT_BYTES,
                  max_steps=MAX_STEPS, system_prompt=None, llm_retries=2,
                  secrets=None, audit=None, memory=None, turn_deadline_s=None,
-                 thinking=DEFAULT_THINKING, http_timeout_ms=None):
+                 thinking=DEFAULT_THINKING, http_timeout_ms=None, llama_slots=0):
         self.endpoint = endpoint
         self.api_key = api_key
         if http_timeout_ms is not None and (type(http_timeout_ms) is not int
@@ -1796,7 +1846,16 @@ class PiAgent:
         self._locks = {}
         self._locks_guard = threading.Lock()
         # One owner per compiler connection; measure waiting here for telemetry.
-        self._forge_lock = threading.BoundedSemaphore(mcp.capacity if isinstance(mcp, RuntimePool) else 1)
+        capacity = mcp.capacity if isinstance(mcp, RuntimePool) else 1
+        if isinstance(mcp, ModelIoPool):
+            capacity = mcp.turn_capacity
+        if (type(llama_slots) is not int or not 0 <= llama_slots <= 64
+                or (llama_slots and not isinstance(mcp, ModelIoPool))):
+            raise ValueError("PI_LLAMA_SLOTS requires concurrent SIGIL IO and a count in 1..64")
+        self._provider = (ProviderWindow(min(capacity, llama_slots or capacity))
+                          if isinstance(mcp, ModelIoPool) else None)
+        self._forge_lock = threading.BoundedSemaphore(capacity)
+        self._turn_queue = _TurnQueue(capacity, llama_slots) if isinstance(mcp, RuntimePool) else None
         self._turn_context = threading.local()
         manifest_path = manifest_path or PI_ROOT / "tools" / "manifest.json"
         self.manifest = json.loads(Path(manifest_path).read_text())
@@ -1895,6 +1954,17 @@ class PiAgent:
                 getattr(self._turn_context, "forge_queue_wait_ms", 0.0)
                 + (time.monotonic() - queue_started) * 1000.0)
             runtime_limits = {}
+            if isinstance(self._mcp, ModelIoPool):
+                # With concurrent IO the semaphore bounds outstanding turns.
+                # The actual compiler wait is inside the pool.
+                waiting = time.monotonic()
+
+                def checked_out():
+                    self._turn_context.forge_queue_wait_ms += (time.monotonic() - waiting) * 1000
+
+                runtime_limits["on_checkout"] = checked_out
+                if kind == "parse":
+                    runtime_limits["parsing"] = True
             if deadline is not None:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
@@ -1949,28 +2019,67 @@ class PiAgent:
         if self._llm_src is None:
             self._llm_src = self._compose(
                 (PI_ROOT / "tools" / "agent_turn.sigil").read_text(), ["http"])
-        # `while True` on purpose: a `for` over a range can fall off the end
-        # and return None if the bound is ever degenerate. Every path out of
-        # this loop is an explicit return or raise.
+        deadline = getattr(self._turn_context, "deadline", None)
+        budget = getattr(self._turn_context, "token_budget", None)
+        window = self._provider
+        err = None
         while True:
-            budget = getattr(self._turn_context, "token_budget", None)
-            if budget is not None and attempt:
-                self._turn_context.token_attempt = budget.reserve(self._turn_context.token_allowance)
-            out, err = self._forge(
-                self._llm_src, f"{self.endpoint}|{hdrs}|{body}",
-                self._provider_grants(),
-                kind="llm", session=session)
-            if not err:
-                return out
-            code = _llm_error_code(err)
-            if attempt >= self.llm_retries or not _llm_error_is_transient(code):
+            permit = None
+            if window is not None:
+                waiting = time.monotonic()
+                try:
+                    permit = window.acquire(deadline, retry=attempt > 0)
+                finally:
+                    self._turn_context.forge_queue_wait_ms = (
+                        getattr(self._turn_context, "forge_queue_wait_ms", 0.0)
+                        + (time.monotonic() - waiting) * 1000)
+                if permit is None:
+                    raise RuntimeError(f"llm forge failed: {err}")
+            try:
+                # Recheck the turn deadline after admission and backoff.
+                # Only a real attempt can spend tokens or count as a retry.
+                grants = self._provider_grants()
+                if budget is not None:
+                    self._turn_context.token_attempt = budget.reserve(self._turn_context.token_allowance)
+                if attempt:
+                    self._turn_context.retries = getattr(self._turn_context, "retries", 0) + 1
+                if permit is not None:
+                    permit.dispatched = True
+                started = time.monotonic()
+                out, err = self._forge(
+                    self._llm_src, f"{self.endpoint}|{hdrs}|{body}", grants,
+                    kind="llm", session=session)
+                elapsed = time.monotonic() - started
+                if not err:
+                    if permit is not None:
+                        permit.succeeded = True
+                    return out
+                code = _llm_error_code(err)
+                transient = _llm_error_is_transient(code)
+                if permit is not None:
+                    # SIGIL uses 502 for both broken connections and timeouts.
+                    # Infer overload only near a full grant on shared capacity.
+                    # A slow decode on a dedicated slot need not strand other
+                    # slots or force tool continuations into a second queue.
+                    dedicated = getattr(self._turn_context, "llama_slot", None) is not None
+                    slow = (not dedicated and self.http_timeout_ms is not None and
+                            elapsed * 1000 >= 0.9 * self.http_timeout_ms)
+                    permit.overloaded = transient and (code in (429, 503, 529) or slow)
+            finally:
+                if permit is not None:
+                    window.release(permit)
+            if (attempt >= self.llm_retries or not transient
+                    or (window is not None and not window.can_retry())):
+                raise RuntimeError(f"llm forge failed: {err}")
+            # A replay needs time for both the delay and another attempt
+            # of the observed duration. Never hold a permit while sleeping.
+            pause = delay if window is None else delay * (1 + secrets.randbelow(501) / 1000)
+            if deadline is not None and time.monotonic() + pause + elapsed >= deadline:
                 raise RuntimeError(f"llm forge failed: {err}")
             attempt += 1
-            self._turn_context.retries = (
-                getattr(self._turn_context, "retries", 0) + 1)
-            print(f"llm call failed ({code}); retry {attempt}/"
-                  f"{self.llm_retries} in {delay}s", file=sys.stderr)
-            self._sleep(delay)
+            self._sleep(pause)
+            if deadline is not None and time.monotonic() + elapsed >= deadline:
+                raise RuntimeError(f"llm forge failed: {err}")
             delay *= 4
 
     def _provider_grants(self):
@@ -2038,13 +2147,15 @@ class PiAgent:
         guard pins this as the only caller of `_llm` and `_parse`."""
         budget = getattr(self._turn_context, "token_budget", None)
         self._turn_context.token_attempt = None
+        slot = getattr(self._turn_context, "llama_slot", None)
+        if slot is not None:
+            payload = dict(payload, id_slot=slot)
         if budget is not None:
             count = self._count_input_tokens(payload, session)
             # Explicit headroom for a provider estimate, plus its full output
             # cap (including thinking). Every retry makes its own debit.
             allowance = count + max(1024, (count + 9) // 10) + payload["max_tokens"]
             self._turn_context.token_allowance = allowance
-            self._turn_context.token_attempt = budget.reserve(allowance)
         blocks = self._parse(self._llm(payload, session=session), session=session)
         attempt = getattr(self._turn_context, "token_attempt", None)
         if attempt is not None:
@@ -2263,6 +2374,24 @@ class PiAgent:
         reply, _ = self.turn_with_usage(session_id, user_message)
         return reply
 
+    @contextmanager
+    def _turn_capacity(self, deadline, session):
+        if self._turn_queue is None:
+            yield
+            return
+        started = time.monotonic()
+        try:
+            slot = self._turn_queue.acquire(deadline, session)
+        finally:
+            # Include expired waiters as well as successful admissions.
+            self._turn_context.forge_queue_wait_ms += (time.monotonic() - started) * 1000
+        self._turn_context.llama_slot = slot
+        try:
+            yield
+        finally:
+            self._turn_context.llama_slot = None
+            self._turn_queue.release(slot, session)
+
     def turn_with_usage(self, session_id: str, user_message: str, abort=None,
                         progress=None, *, allowed_tools=None, deadline_monotonic=None,
                         secrets=None, net_allowlist=None, token_budget=None):
@@ -2326,9 +2455,10 @@ class PiAgent:
             previous_budget = getattr(self._turn_context, "token_budget", None)
             self._turn_context.token_budget = token_budget
             try:
-                return self._turn_locked(session_id, user_message, abort, progress,
-                                         allowed_tools=allowed_tools, secrets=secrets,
-                                         net_allowlist=net_allowlist)
+                with self._turn_capacity(deadline_monotonic, session_id):
+                    return self._turn_locked(session_id, user_message, abort, progress,
+                                             allowed_tools=allowed_tools, secrets=secrets,
+                                             net_allowlist=net_allowlist)
             except Exception as error:
                 audit_error = _audit_failure_replaced_by(error)
                 if audit_error is None:
@@ -2435,8 +2565,13 @@ class PiAgent:
                     system="\n\n".join(
                         p for p in (self.system_prompt, remembered) if p),
                     tools=self.tool_specs(allowed_tools))
+                decision_fields = glimmer_tools.prepare(
+                    payload, getattr(self._turn_context, "llama_slot", None),
+                    max_history_bytes=self.max_history_bytes, max_system_bytes=MAX_SYSTEM_BYTES)
                 try:
                     blocks = self._reply(payload, session=session_id)
+                    if decision_fields is not None:
+                        blocks = glimmer_tools.unpack(blocks, decision_fields)
                 except Exception as error:
                     # A rejected reply or budget reconciliation still spent
                     # the tokens on its validated provider receipt.

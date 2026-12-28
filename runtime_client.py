@@ -122,6 +122,13 @@ class ProductionSigilMCP:
         # The product never permits benchmark/development execution to bypass
         # the forge certificate gate, even if its parent environment does.
         child_env.pop("SIGIL_ALLOW_UNVERIFIED_CERT", None)
+        # Parallelism comes from independent compiler processes. Avoid
+        # starting a host-sized Rayon pool per child on many-core machines.
+        child_env.setdefault("RAYON_NUM_THREADS", "1")
+        # glibc can otherwise retain the compiler's temporary allocations
+        # in many arenas across requests. Other allocators ignore these.
+        child_env.setdefault("MALLOC_ARENA_MAX", "2")
+        child_env.setdefault("MALLOC_TRIM_THRESHOLD_", "131072")
         # Text mode serves stderr alone. Requests and responses move through
         # the descriptors (_send, _receive), because that is what bounds them.
         proc = subprocess.Popen(
@@ -396,7 +403,10 @@ class RuntimePool:
     def is_healthy(self):
         return not self._closed and all(lane.is_healthy for lane in self._lanes)
 
-    def forge(self, source, *, timeout_s=None, **kwargs):
+    def _choose(self, kwargs, *, parsing=False):
+        return next((lane for lane in self._idle if lane.is_healthy), None)
+
+    def forge(self, source, *, timeout_s=None, on_checkout=None, parsing=False, **kwargs):
         deadline = None if timeout_s is None else time.monotonic() + timeout_s
         with self._changed:
             while True:
@@ -404,8 +414,10 @@ class RuntimePool:
                     raise RuntimeClientError("compiler pool is closed")
                 left = None if deadline is None else deadline - time.monotonic()
                 if left is not None and left <= 0:
+                    if on_checkout is not None:
+                        on_checkout()
                     raise RuntimeClientTimeout("turn deadline while waiting for compiler", budget_expired=True)
-                available = next((lane for lane in self._idle if lane.is_healthy), None)
+                available = self._choose(kwargs, parsing=parsing)
                 if available is not None:
                     self._idle.remove(available)
                     break
@@ -413,6 +425,8 @@ class RuntimePool:
                     raise RuntimeClientError("no healthy compiler remains")
                 self._changed.wait(left)
         try:
+            if on_checkout is not None:
+                on_checkout()
             return available.forge(source, timeout_s=left, **kwargs)
         finally:
             with self._changed:

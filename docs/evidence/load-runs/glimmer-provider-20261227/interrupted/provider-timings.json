@@ -1,0 +1,86 @@
+{
+  "source_sha256": "0a093642c954b43e6f8f4f0b41ceebdaa40fac50f56ce298647857ffeaaeaecc",
+  "totals": {
+    "explicit_slot_selections": 1291,
+    "launches": 1291,
+    "reported_prompt_timings": 1197,
+    "releases": 1280,
+    "cache_evictions": 35864,
+    "cancellations": 144
+  },
+  "matched_cancellations": 98,
+  "median_launch_to_cancel_seconds": 45.712,
+  "cancellations_after_55_to_65_seconds": 37,
+  "by_provider_uptime": [
+    {
+      "start_minute": 0,
+      "explicit_slot_selections": 375,
+      "launches": 375,
+      "reported_prompt_timings": 335,
+      "releases": 344,
+      "cache_evictions": 1668,
+      "cancellations": 9,
+      "median_timed_prompt_tokens": 34
+    },
+    {
+      "start_minute": 5,
+      "cancellations": 21,
+      "releases": 170,
+      "reported_prompt_timings": 151,
+      "explicit_slot_selections": 153,
+      "launches": 153,
+      "cache_evictions": 5015,
+      "median_timed_prompt_tokens": 36
+    },
+    {
+      "start_minute": 10,
+      "reported_prompt_timings": 185,
+      "releases": 195,
+      "explicit_slot_selections": 198,
+      "launches": 198,
+      "cache_evictions": 7290,
+      "cancellations": 11,
+      "median_timed_prompt_tokens": 30
+    },
+    {
+      "start_minute": 15,
+      "cancellations": 17,
+      "reported_prompt_timings": 173,
+      "releases": 190,
+      "explicit_slot_selections": 185,
+      "launches": 185,
+      "cache_evictions": 6982,
+      "median_timed_prompt_tokens": 30
+    },
+    {
+      "start_minute": 20,
+      "reported_prompt_timings": 159,
+      "releases": 175,
+      "explicit_slot_selections": 174,
+      "launches": 174,
+      "cache_evictions": 6841,
+      "cancellations": 16,
+      "median_timed_prompt_tokens": 30
+    },
+    {
+      "start_minute": 25,
+      "reported_prompt_timings": 179,
+      "releases": 191,
+      "explicit_slot_selections": 190,
+      "launches": 190,
+      "cache_evictions": 7430,
+      "cancellations": 13,
+      "median_timed_prompt_tokens": 30
+    },
+    {
+      "start_minute": 30,
+      "reported_prompt_timings": 15,
+      "releases": 15,
+      "explicit_slot_selections": 16,
+      "launches": 16,
+      "cache_evictions": 638,
+      "cancellations": 57,
+      "median_timed_prompt_tokens": 46
+    }
+  ]
+}

@@ -1,0 +1,763 @@
+{
+  "started": "2026-12-26T20:49:14.701724+00:00",
+  "elapsed_seconds": 101.0312005460728,
+  "published_archive": false,
+  "io_per_compiler": 13,
+  "artifact": {
+    "sha256": "b752453ee8a84e18c2a35887fb71acd0e2e24e886c355e793e346b6809199f7e",
+    "version": "0.5.0",
+    "platform_tag": "linux-x86_64",
+    "sigil_ref": "0e65bb6a302c4c3a9b0b69d74c70305bb2ff1861"
+  },
+  "provider_before": {
+    "model": "Muse-Glimmer-1.5-30B-Q8_0.gguf",
+    "meta": {
+      "vocab_type": 2,
+      "n_vocab": 202048,
+      "n_ctx": 16384,
+      "n_ctx_train": 1048576,
+      "n_embd": 6656,
+      "n_params": 27854794240,
+      "size": 29599844352,
+      "ftype": "Q8_0"
+    },
+    "slots": 50,
+    "server": "b13562-d0a75b311",
+    "port": 18082
+  },
+  "provider_after": {
+    "model": "Muse-Glimmer-1.5-30B-Q8_0.gguf",
+    "meta": {
+      "vocab_type": 2,
+      "n_vocab": 202048,
+      "n_ctx": 16384,
+      "n_ctx_train": 1048576,
+      "n_embd": 6656,
+      "n_params": 27854794240,
+      "size": 29599844352,
+      "ftype": "Q8_0"
+    },
+    "slots": 50,
+    "server": "b13562-d0a75b311",
+    "port": 18082
+  },
+  "source_sha256": {
+    "qualification/glimmer/measure.py": "0405657073ab670b60ca651188881e5020f118211774f8741c58e286e836901e",
+    "scripts/load_test.py": "bfbc5adc11c2744350079c0115e5be21bad2aa396613d77e01b6d0037d54f0a9",
+    "qualification/load-v0.5.0/run.py": "3fc1786042d604167d362e404c5064b776e604ba5399e080214d31bf08d0f97b",
+    "scripts/build_release.py": "9edbf461d11b38dfae42acc9a926844af35522b389882f1ccab11897f8a6176a",
+    "scripts/release_drill.py": "addc8444b8e3aa30d79e736dcb79bf7a57a13597d1e22963f084c0675177a419",
+    "scripts/failure_drill.py": "4de213af872e3e6b8c837ee0ae2cd5d6de72c9aa2add2b32459a1d9e85abad3a"
+  },
+  "process_samples": [
+    {
+      "time_unix": 1798318154.6996546,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 63324160,
+        "threads": 13,
+        "fds": 22
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 12345344,
+          "threads": 27,
+          "fds": 6
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 12341248,
+          "threads": 27,
+          "fds": 6
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 12333056,
+          "threads": 27,
+          "fds": 6
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 12341248,
+          "threads": 27,
+          "fds": 6
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318159.7522871,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 78024704,
+        "threads": 63,
+        "fds": 122
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 134225920,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 130015232,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 114147328,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 115879936,
+          "threads": 29,
+          "fds": 25
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318164.8206184,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 78024704,
+        "threads": 63,
+        "fds": 122
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 134225920,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 130015232,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 114147328,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 115879936,
+          "threads": 29,
+          "fds": 25
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318169.8848433,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 79618048,
+        "threads": 63,
+        "fds": 122
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 155955200,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 154853376,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 114630656,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 116269056,
+          "threads": 29,
+          "fds": 25
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318174.9536421,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 79925248,
+        "threads": 63,
+        "fds": 122
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 155955200,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 154853376,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 114630656,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 116269056,
+          "threads": 29,
+          "fds": 25
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318180.0211017,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 80261120,
+        "threads": 63,
+        "fds": 122
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 156061696,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 154873856,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 114544640,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 116342784,
+          "threads": 29,
+          "fds": 25
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318185.0942671,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 81031168,
+        "threads": 63,
+        "fds": 122
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 156266496,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 154988544,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 114257920,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 116428800,
+          "threads": 29,
+          "fds": 25
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318190.1553712,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 81178624,
+        "threads": 63,
+        "fds": 123
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 156536832,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 155156480,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 114130944,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 116543488,
+          "threads": 29,
+          "fds": 25
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318195.2149284,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 81469440,
+        "threads": 63,
+        "fds": 122
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 156573696,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 155176960,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 114237440,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 116568064,
+          "threads": 29,
+          "fds": 25
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318200.284546,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 82595840,
+        "threads": 63,
+        "fds": 122
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 155443200,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 154476544,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 114642944,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 115793920,
+          "threads": 29,
+          "fds": 24
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318205.3437216,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 82391040,
+        "threads": 63,
+        "fds": 122
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 155574272,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 154492928,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 114671616,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 116133888,
+          "threads": 29,
+          "fds": 25
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318210.4012938,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 82452480,
+        "threads": 63,
+        "fds": 122
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 155660288,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 154525696,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 113991680,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 116465664,
+          "threads": 29,
+          "fds": 25
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318215.4764569,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 82817024,
+        "threads": 63,
+        "fds": 135
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 155787264,
+          "threads": 29,
+          "fds": 23
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 154562560,
+          "threads": 29,
+          "fds": 22
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 114221056,
+          "threads": 29,
+          "fds": 23
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 116641792,
+          "threads": 29,
+          "fds": 23
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318220.5499597,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 82677760,
+        "threads": 63,
+        "fds": 122
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 155860992,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 154636288,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 114507776,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 116871168,
+          "threads": 29,
+          "fds": 25
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318225.6128106,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 83120128,
+        "threads": 63,
+        "fds": 122
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 155955200,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 154935296,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 114593792,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 116887552,
+          "threads": 29,
+          "fds": 24
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318230.668457,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 83460096,
+        "threads": 63,
+        "fds": 122
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 156172288,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 155013120,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 114778112,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 117149696,
+          "threads": 29,
+          "fds": 24
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318235.7308033,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 83263488,
+        "threads": 63,
+        "fds": 122
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 156221440,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 155082752,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 114847744,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 117002240,
+          "threads": 29,
+          "fds": 24
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318240.791211,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 83271680,
+        "threads": 63,
+        "fds": 122
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 156372992,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 155197440,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 115056640,
+          "threads": 29,
+          "fds": 25
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 117547008,
+          "threads": 29,
+          "fds": 25
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318245.8547213,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 83296256,
+        "threads": 60,
+        "fds": 116
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 156438528,
+          "threads": 29,
+          "fds": 23
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 155230208,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 114782208,
+          "threads": 29,
+          "fds": 24
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 117305344,
+          "threads": 29,
+          "fds": 24
+        }
+      ]
+    },
+    {
+      "time_unix": 1798318250.90287,
+      "host": {
+        "pid": 7,
+        "rss_bytes": 82735104,
+        "threads": 35,
+        "fds": 66
+      },
+      "compilers": [
+        {
+          "pid": 14,
+          "rss_bytes": 156413952,
+          "threads": 29,
+          "fds": 17
+        },
+        {
+          "pid": 15,
+          "rss_bytes": 155213824,
+          "threads": 29,
+          "fds": 20
+        },
+        {
+          "pid": 17,
+          "rss_bytes": 114192384,
+          "threads": 29,
+          "fds": 17
+        },
+        {
+          "pid": 19,
+          "rss_bytes": 116416512,
+          "threads": 29,
+          "fds": 16
+        }
+      ]
+    }
+  ],
+  "audit_counts": {
+    "token_count_ok": 349,
+    "parse_ok": 698,
+    "llm_ok": 349,
+    "tool:list_dir_ok": 50
+  },
+  "report_sha256": "d65ab832c9f70c9eee34deca06cba0bdadad96cf74fc9050d226b8ce61cf2095",
+  "exit_code": 1,
+  "service_drained": true
+}

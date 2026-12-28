@@ -1,0 +1,31 @@
+{
+  "report_sha256": "379de7bd3914a09d290815414f8f87201ab7e5cd250f132db58d3f0fba58b98a",
+  "artifact_sha256": "079ccfd8d5e4b107334b85d8109f80c06f120c1bb32235ff0eccef727536ad5d",
+  "process_growth": {
+    "rss_bytes": 508055552,
+    "threads": 58,
+    "fds": 194
+  },
+  "gpu": {
+    "samples": 343,
+    "competing_samples": 0,
+    "peak_gpu_bytes": 40698789888,
+    "peak_provider_kib": 52683584,
+    "busy_samples": 340,
+    "quiet_seconds": 1200.24,
+    "initial_gpu_bytes": 1409662976,
+    "monitored_peers": 8,
+    "peer_counter_changes": 0
+  },
+  "passed": false,
+  "failures": [
+    "25 session setup requests failed",
+    "request error rate 0.660584 is not below 0.005",
+    "worst profile queue p95 is not below 2000 ms",
+    "single_step has 5 continuity_failures",
+    "tool_using has 48 tool_contract_violations",
+    "tool_using has 25 continuity_failures",
+    "34 of 50 load clients completed fewer than 4 successful requests: client 0 (2), client 1 (0), client 3 (0), client 4 (0), client 5 (0), client 7 (0), client 9 (0), client 11 (0), client 12 (0), client 13 (0) and 24 more",
+    "load report is not qualification-eligible"
+  ]
+}
