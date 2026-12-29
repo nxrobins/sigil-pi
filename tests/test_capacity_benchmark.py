@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import Mock
@@ -138,3 +139,111 @@ HTTPServer(("127.0.0.1", int(os.environ["PI_PORT"])), Stub).serve_forever()
     assert profile["failure_classes"] == {"turn_token_budget_exhausted": 1}
     assert profile["statuses"]["429"] == 1
     subprocess.run([sys.executable, ROOT / "bench/compare.py", out], check=True)
+
+
+def bench_script(script, *args):
+    run = subprocess.run([sys.executable, ROOT / f"bench/{script}", *map(str, args)],
+                         capture_output=True, text=True, timeout=30)
+    assert run.returncode == 0, run.stderr
+    return run.stdout
+
+
+def hour_run(tmp_path, per_tenant, tenants, principals):
+    run = tmp_path / "run"
+    run.mkdir()
+    clients = [{"client": i, "profile": ("single_step", "tool_using")[i % 2], "successes": 1}
+               for i in range(len(tenants) * per_tenant)]
+    (run / "load-test.json").write_text(json.dumps({
+        "clients": {"records": clients, "request_floor": 1},
+        "topology": {"max_concurrent_per_tenant": per_tenant,
+                     "tenant_credentials": len(tenants)},
+        "profiles": {"single_step": {"successes": 1}, "tool_using": {"successes": 1}}}))
+    (run / "client-auth.json").write_text(json.dumps({"ops_token": "x", "tenants": [
+        {"tenant": tenant, "chat_token": "x"} for tenant in tenants]}))
+    events = [{"event": "http_request", "route": "/v1/metrics", "status": 200}]
+    events += [{"event": "http_request", "route": "/v1/chat", "status": 200,
+                "principal": principal, "duration_ms": 1000} for principal in principals]
+    (run / "service.log").write_text("".join(json.dumps(e) + "\n" for e in events))
+    return run
+
+
+def first_window(stdout):
+    return next(line for line in stdout.splitlines() if line.lstrip().startswith("0-10"))
+
+
+def test_hour_bins_does_not_give_a_shared_tenant_one_clients_profile(tmp_path):
+    # The harness gives client i the tenant at i // max_concurrent_per_tenant and
+    # alternates profiles, so load-01 serves clients 2 and 3, one of each profile.
+    run = hour_run(tmp_path, 2, ["load-00", "load-01"], ["load-00"] * 3 + ["load-01"] * 57)
+    row = first_window(bench_script("hour_bins.py", run))
+    assert " 0/0/60 " in row
+    # Mixed turns cost the run's mix of the two late service times (one success each).
+    assert f"{60 * (2.85 + 3.76) / 2 / 600:17.0%}" in row
+
+
+def test_hour_bins_attributes_a_tenant_whose_clients_share_a_profile(tmp_path):
+    run = hour_run(tmp_path, 1, ["load-00", "load-01"], ["load-00"] * 2 + ["load-01"])
+    assert " 2/1/0 " in first_window(bench_script("hour_bins.py", run))
+
+
+def gin_line(end, duration, status=200):
+    stamp = time.strftime("%Y/%m/%d - %H:%M:%S", time.localtime(end))
+    return f'[GIN] {stamp} | {status} | {duration:>8} |       127.0.0.1 | POST     "/v1/messages"\n'
+
+
+def busy_run(tmp_path, counts):
+    # GIN prints the end second; the parser takes its middle, so these calls end at
+    # T + 10.5 and T + 660.5, and their stays are [T + 0.5, T + 10.5] and [T + 540.5, T + 660.5].
+    start = 1_800_000_000
+    log = tmp_path / "ollama.log"
+    log.write_text(gin_line(start + 10, "10s") + gin_line(start + 660, "2m0s"))
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "adapter.json").write_text(json.dumps({"harness_elapsed_s": 700, "counts": counts}))
+    (run / "load-test.json").write_text("{}")
+    os.utime(run / "load-test.json", (start + 700, start + 700))
+    return bench_script("ollama_busy.py", log, run)
+
+
+def test_ollama_busy_counts_the_part_of_a_stay_before_a_window_boundary(tmp_path):
+    out = busy_run(tmp_path, {"generate_requests": 2})
+    # Window 0 holds 10 s of the first call and the 60 s of the second before minute 10.
+    assert " 12% " in first_window(out)
+    assert next(line for line in out.splitlines() if line.lstrip().startswith("10-20"))
+
+
+def test_ollama_busy_counts_token_count_requests_sent_to_the_same_path(tmp_path):
+    out = busy_run(tmp_path, {"generate_requests": 1, "count_requests": 1})
+    assert "2 /v1/messages in the span, the adapter sent 2 (1 generate, 1 count)" in out
+
+
+def test_turn_bench_gives_each_paired_turn_only_its_own_dispatch_and_model_calls():
+    from bench import turn_bench
+
+    def turn(profile, request_id, t0, dt):
+        return {"phase": "pair", "profile": profile, "session": f"pair-{profile}",
+                "request_id": request_id, "t0": t0, "dt": dt, "status": 200}
+
+    # The tool client sends 0.5 ms after the plain one and is dispatched first.
+    turns = [turn("plain", "tb-plain", 0.0, 4.0), turn("tool", "tb-tool", 0.0005, 9.0)]
+    records = [
+        {"tid": 2, "what": "dispatch", "detail": "POST /v1/chat", "request_id": "tb-tool",
+         "t0": 0.001, "dt": 8.9},
+        {"tid": 1, "what": "dispatch", "detail": "POST /v1/chat", "request_id": "tb-plain",
+         "t0": 0.002, "dt": 3.9},
+        {"tid": 1, "what": "agent.turn", "t0": 0.01, "dt": 3.8},
+        {"tid": 2, "what": "agent.turn", "t0": 0.01, "dt": 8.8},
+    ]
+    upstream = [
+        {"kind": "generate", "session": "pair-plain", "t0": 0.5, "dt": 1.0, "status": 200},
+        {"kind": "generate", "session": "pair-tool", "t0": 1.0, "dt": 2.0, "status": 200},
+        {"kind": "generate", "session": "pair-plain", "t0": 2.0, "dt": 1.0, "status": 200},
+        {"kind": "generate", "session": "pair-tool", "t0": 3.5, "dt": 3.0, "status": 200},
+    ]
+    rows = turn_bench.attribute(turns, records, upstream)
+    plain, = rows[("pair", "plain", "ok")]
+    tool, = rows[("pair", "tool", "ok")]
+    assert (plain["dispatch"], plain["agent.turn"]) == (3.9, 3.8)
+    assert (plain["model calls"], plain["model http"]) == (2, 2.0)
+    assert (tool["dispatch"], tool["agent.turn"]) == (8.9, 8.8)
+    assert (tool["model calls"], tool["model http"]) == (2, 5.0)

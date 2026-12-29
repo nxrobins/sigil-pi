@@ -7,7 +7,11 @@ parallel=1 the server is work-conserving and serial, so:
   service   = end_i - max(arrival_i, end_{i-1}) (time it had the server alone)
   wait      = time a call sat in Ollama's own queue before its service began
 The run's span is [end of load-test.json - harness_elapsed_s, that end]; the
-first window includes the 50 session setups.
+first window includes the 50 session setups. Windows start at the first arrival.
+A call's service and wait belong to the window it ends in; busy is the union of
+all stays clipped to each window, so a stay across a boundary counts in both.
+The adapter forwards generations and token counts to the same /v1/messages,
+so the line count is checked against both.
 """
 import datetime
 import json
@@ -40,28 +44,31 @@ for run in sys.argv[2:]:
     stop = os.path.getmtime(f"{run}/load-test.json")
     start = stop - adapter["harness_elapsed_s"]
     mine = [c for c in calls if start <= c[0] and c[1] <= stop + 1]
-    print(f"{os.path.basename(run)}: {len(mine)} /v1/messages in the span, adapter saw "
-          f"{adapter['counts']['generate_requests']}; non-200: {sum(c[2] != 200 for c in mine)}")
-    first = mine[0][0]
+    generate = adapter["counts"].get("generate_requests", 0)
+    count = adapter["counts"].get("count_requests", 0)
+    print(f"{os.path.basename(run)}: {len(mine)} /v1/messages in the span, the adapter sent "
+          f"{generate + count} ({generate} generate, {count} count); "
+          f"non-200: {sum(c[2] != 200 for c in mine)}")
+    first = min(c[0] for c in mine)
+    union = []  # the stays merged into disjoint busy intervals
+    for arrival, end in sorted((c[0], c[1]) for c in mine):
+        if union and arrival <= union[-1][1]:
+            union[-1][1] = max(union[-1][1], end)
+        else:
+            union.append([arrival, end])
     rows, previous_end = {}, first
     for arrival, end, _ in mine:
         service = end - max(arrival, previous_end)
         wait = max(0.0, previous_end - arrival)
-        row = rows.setdefault(int((end - first) // WINDOW_S), {"service": [], "wait": [], "stays": []})
+        row = rows.setdefault(int((end - first) // WINDOW_S), {"service": [], "wait": []})
         row["service"].append(service)
         row["wait"].append(wait)
-        row["stays"].append((arrival, end))
         previous_end = max(previous_end, end)
     print("minutes  calls  busy   service p50/p90/max s   wait p50/p90 s")
     for index in sorted(rows)[:6]:
         row = rows[index]
         lo, hi = first + index * WINDOW_S, first + (index + 1) * WINDOW_S
-        busy, cursor = 0.0, lo
-        for arrival, end in sorted(row["stays"]):
-            a, e = max(arrival, cursor, lo), min(end, hi)
-            if e > a:
-                busy += e - a
-                cursor = e
+        busy = sum(max(0.0, min(e, hi) - max(a, lo)) for a, e in union)
         service, wait = sorted(row["service"]), sorted(row["wait"])
         print(f"{index * 10:>2}-{index * 10 + 10:<3}   {len(service):5}  {busy / WINDOW_S:4.0%}   "
               f"{statistics.median(service):5.2f} / {service[int(0.9 * len(service))]:5.2f} / {service[-1]:5.1f}"

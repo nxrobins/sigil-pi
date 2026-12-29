@@ -1,7 +1,8 @@
 """Run the release's product_main unchanged, with timing wrappers on its parts.
 
 argv: <release root> <span log path>. Each wrapped call appends one JSON line:
-thread id, label, start (monotonic), duration, and for forges the kind.
+thread id, label, start (monotonic), duration, for forges the kind, and for
+dispatches the client's X-Request-ID, which ties a dispatch to its request.
 Nothing the release decides is changed; wrappers only time and pass through.
 """
 import functools
@@ -27,7 +28,7 @@ def _emit(record):
         _out.write(json.dumps(record) + "\n")
 
 
-def wrap(cls, name, label, detail=None):
+def wrap(cls, name, label, detail=None, extra=None):
     original = getattr(cls, name)
 
     @functools.wraps(original)
@@ -40,12 +41,20 @@ def wrap(cls, name, label, detail=None):
                       "dt": time.monotonic() - started}
             if detail is not None:
                 record["detail"] = detail(args, kwargs)
+            if extra is not None:
+                record.update(extra(args, kwargs))
             _emit(record)
 
     setattr(cls, name, timed)
 
 
-wrap(product_service.ProductService, "dispatch", "dispatch", lambda a, k: f"{a[1]} {a[2]}")
+def _request_id(args, kwargs):
+    headers = args[3] if len(args) > 3 else kwargs.get("headers")
+    return {"request_id": headers.get("X-Request-ID") if headers is not None else None}
+
+
+wrap(product_service.ProductService, "dispatch", "dispatch", lambda a, k: f"{a[1]} {a[2]}",
+     _request_id)
 for name in ("admit_request", "acquire_turn", "reserve_model_tokens",
              "reconcile_model_tokens", "settle_turn", "release_turn"):
     wrap(product_service.DurableQuotaStore, name, f"quota.{name}")
