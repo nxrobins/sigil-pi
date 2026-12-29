@@ -150,8 +150,9 @@ and substitutes it in its HTTP shim. The compiler's environment carries no `PI_*
 
 - `PI_REQUESTS_PER_MINUTE` (default `60`) per authenticated tenant.
 - `PI_MAX_CONCURRENT_TURNS` (default `2`) per authenticated tenant.
-- `PI_PROVIDER_SLOTS` (default `1`) is how many model calls the provider truly serves at
-  once. Measure it rather than read it from the provider's settings: local Inkling serves one
+- `PI_PROVIDER_SLOTS` defaults to the explicit `PI_LLAMA_SLOTS` count when slot routing
+  is enabled and to `1` otherwise. Set it explicitly if measured concurrency differs from
+  the configured slots. For example, local Inkling serves one
   at a time whatever Ollama is set to (`docs/evidence/load-measurement-0.5.0.md`). With
   `PI_EXTRA_IN_FLIGHT_TURNS` (default `2`) it bounds the turns in flight across every tenant,
   interactive and scheduled: at most their sum, the extra turns covering the time each turn
@@ -159,8 +160,9 @@ and substitutes it in its HTTP shim. The compiler's environment carries no `PI_*
   refused before anything is reserved for it: a chat turn with `429 capacity_exhausted` and a
   `Retry-After`; a scheduled turn is held back and its schedule stays due. Turns are shared
   fairly by tenant, then by session within the tenant (`docs/capacity.md`, "Turn admission").
-  Below the bound nothing else refuses a turn: the latency of a turn is bounded by the turns
-  that can be in flight ahead of it, and by `PI_TURN_DEADLINE_SECONDS`.
+  A session can have one admitted turn per service process. A second request receives
+  the same refusal and can retry after the indicated delay. It holds no slot or lease
+  while the first turn runs. Cross-worker session locks and tenant limits still apply.
 - `PI_TOKENS_PER_DAY` (default `10,000,000`) bounds each tenant's daily model-call debits.
 - `PI_MAX_TOKENS_PER_TURN` bounds one interactive or scheduled turn, independently of the
   daily quota. Its default is `PI_TOKEN_RESERVATION_PER_TURN` (legacy setting, default

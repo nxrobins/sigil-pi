@@ -181,13 +181,59 @@ def test_a_chat_turn_the_tenant_limit_refuses_gives_its_admission_back():
     first.start()
     assert entered.wait(5)
     try:
-        status, _, body = service.dispatch("POST", "/v1/chat", _headers(), BODY)
+        other = json.dumps({"session": "other", "message": "hello"}).encode()
+        status, _, body = service.dispatch("POST", "/v1/chat", _headers(), other)
         assert status == 429 and body["error"]["code"] == "tenant_busy"
         assert admission.snapshot()["in_flight"] == 1   # only the first
     finally:
         release.set()
         first.join(5)
     assert admission.snapshot()["in_flight"] == 0
+
+
+def test_busy_session_cannot_starve_another_tenant_or_reserve_quota(tmp_path):
+    entered, release = threading.Event(), threading.Event()
+
+    class Blocking(Agent):
+        def turn_with_usage(self, session, message, **kwargs):
+            if session == INTERNAL and not entered.is_set():
+                entered.set()
+                assert release.wait(5)
+            return super().turn_with_usage(session, message, **kwargs)
+
+    admission = TurnAdmission(provider_slots=1, extra_in_flight=1)
+    quota = DurableQuotaStore(tmp_path / "quota.sqlite3", max_concurrent_turns=2)
+    agent = Blocking()
+    token_b = CHAT_TOKEN + "-b"
+    auth = AuthRegistry([{
+        "sha256": hashlib.sha256(token.encode()).hexdigest(),
+        "principal": principal, "tenant": tenant, "scopes": ["chat"], "tools": [],
+    } for token, principal, tenant in [(CHAT_TOKEN, "alice", "tenant-a"),
+                                       (token_b, "bob", "tenant-b")]])
+    service = ProductService(agent, auth, admission=admission, quota_store=quota,
+                             log_sink=lambda record: None)
+
+    def chat(headers):
+        return service.dispatch("POST", "/v1/chat", headers, BODY)
+
+    first = threading.Thread(target=chat, args=(_headers(),))
+    first.start()
+    try:
+        assert entered.wait(5)
+        status, headers, body = chat(_headers())
+        assert status == 429 and body["error"]["code"] == "capacity_exhausted"
+        assert 1 <= int(headers["Retry-After"]) <= 120
+        assert {"Server-Timing", "X-Sigil-Tool-Calls", "X-Sigil-Retries"}.isdisjoint(headers)
+        assert _leases(quota.path) == admission.snapshot()["in_flight"] == 1
+        assert _requests_counted(quota.path) == 2
+        assert chat({"Authorization": f"Bearer {token_b}"})[0] == 200
+        assert agent.calls == [_internal_session("tenant-b", "project")]
+    finally:
+        release.set()
+        first.join(5)
+    assert chat(_headers())[0] == 200
+    assert agent.calls[1:] == [INTERNAL, INTERNAL]
+    assert _leases(quota.path) == admission.snapshot()["in_flight"] == 0
 
 
 def test_a_chat_turn_refused_while_draining_gives_its_admission_back():

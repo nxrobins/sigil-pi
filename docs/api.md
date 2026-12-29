@@ -143,10 +143,11 @@ Success:
 The service enforces per-tenant request-rate and active-turn limits, and admits turns against
 the model provider's capacity. A rejected request is `429` with `Retry-After`, a whole number
 of seconds: `rate_limited`, `tenant_busy`, or `capacity_exhausted`. A turn is refused with
-`capacity_exhausted` when the turns in flight already fill what the provider can serve, or
-when it has had more than its share while others wait. It is refused before anything is
-reserved for it or the model is asked, and turns are shared fairly by tenant, then by session
-within the tenant. Its `Retry-After` is when trying again is likely to
+`capacity_exhausted` when its session already has a turn in flight, the provider admission
+limit is full, or other tenants or sessions are owed a turn. This refusal precedes quota
+reservation and model execution. A busy session gets the estimated duration of one turn
+as its retry delay and competes for admission again on retry. Turns are shared fairly by
+tenant, then by session within the tenant. The `Retry-After` is when trying again is likely to
 succeed, at most the turn deadline: a session waiting for a free slot is told a random number
 of seconds around its expected wait, so that refused clients do not all return at once, and
 one that has had more than its share is told when the others will have caught up. Refusals

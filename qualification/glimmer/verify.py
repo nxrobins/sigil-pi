@@ -99,7 +99,8 @@ def verify(folder, digest):
                 process_growth=growth, gpu=gpu, passed=not problems, failures=problems)
 
 
-def compare_conditions(folder, baseline, *, no_cache_idle_slots=False, prompt_lookup=False):
+def compare_conditions(folder, baseline, *, no_cache_idle_slots=False, prompt_lookup=False,
+                       admission=False):
     """Require the same hour, harness, limits, and provider with explicit slot routing."""
     def read(directory, name):
         return json.loads((directory / name).read_text())
@@ -135,12 +136,24 @@ def compare_conditions(folder, baseline, *, no_cache_idle_slots=False, prompt_lo
         require(left[key] == right[key], f"changed provider {key}")
     expected = before["service_configuration"]
     count = len(expected["limits"])
+    if admission:
+        # Only the two new, reported admission defaults may be added.
+        # Keep every existing limit, the physical slots and the entire driver fixed.
+        require(not (no_cache_idle_slots or prompt_lookup)
+                and old["source_sha256"] == new["source_sha256"], "changed admission fixture")
+        require(expected["limits"]["llama_slots"] == 50
+                and old["provider_before"]["slots"] == 50
+                and not {"provider_slots", "extra_in_flight_turns"}.intersection(expected["limits"]),
+                "expected a pre-admission 50-slot baseline")
+        expected["limits"].update(provider_slots=50, extra_in_flight_turns=2)
     expected["limits"].setdefault("llama_slots", new["provider_before"]["slots"])
     require(expected["limits"]["llama_slots"] == new["provider_before"]["slots"],
             "slot count differs from physical slots")
     require(expected == after["service_configuration"], "changed service limits or routing")
     result = dict(baseline_sha256=old["report_sha256"], matched_limits=count,
                   llama_slots=expected["limits"]["llama_slots"])
+    if admission:
+        result["admission_defaults"] = dict(provider_slots=50, extra_in_flight_turns=2)
     if no_cache_idle_slots:
         result["added_provider_flag"] = "--no-cache-idle-slots"
     if prompt_lookup:
@@ -157,13 +170,15 @@ if __name__ == "__main__":
     experiment = parser.add_mutually_exclusive_group()
     experiment.add_argument("--no-cache-idle-slots", action="store_true")
     experiment.add_argument("--prompt-lookup", action="store_true")
+    experiment.add_argument("--admission", action="store_true",
+                            help="compare to the pre-admission 50-slot Glimmer hour")
     args = parser.parse_args()
-    if (args.no_cache_idle_slots or args.prompt_lookup) and not args.baseline:
+    if (args.no_cache_idle_slots or args.prompt_lookup or args.admission) and not args.baseline:
         parser.error("this comparison requires --baseline")
     verdict = verify(args.folder, args.sha256)
     if args.baseline:
         verdict["conditions"] = compare_conditions(
             args.folder, args.baseline, no_cache_idle_slots=args.no_cache_idle_slots,
-            prompt_lookup=args.prompt_lookup)
+            prompt_lookup=args.prompt_lookup, admission=args.admission)
     print(json.dumps(verdict, indent=2))
     sys.exit(0 if verdict["passed"] else 1)

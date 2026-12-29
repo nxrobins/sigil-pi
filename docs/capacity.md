@@ -90,8 +90,12 @@ begins when one more would only queue (`TurnAdmission` in `product_service.py`; 
 `docs/operations.md`, the API contract in `docs/api.md`):
 
 - **Capacity.** At most `PI_PROVIDER_SLOTS + PI_EXTRA_IN_FLIGHT_TURNS` turns are in flight
-  (1 + 2 by default), interactive and scheduled together. Below that, a turn nobody is owed is
-  always admitted. There is no latency guard: a turn's latency is bounded by the turns that
+  across interactive and scheduled work in one service process. The provider count defaults
+  to the explicit llama.cpp slot count when routing is enabled and to one otherwise. Two
+  extra turns cover time spent compiling and running tools. Each session may hold one ticket.
+  An overlapping request for that session receives a retry delay based on mean turn time.
+  It holds no quota, slot or place in line. Other sessions can still use free slots.
+  There is no latency guard: a turn's latency is bounded by the turns that
   can be in flight ahead of it, and by the hard turn deadline.
 - **Fairness**, by tenant and then by session within the tenant. No turn is admitted to a
   tenant ahead of a tenant waiting for a slot, nor to a session ahead of one of its tenant's
@@ -150,8 +154,8 @@ How the other open points of the bench prototype were settled:
 5. *Where the check sits.* In both turn paths, after authentication, the request-rate count,
    the scope and body checks (so a malformed request is still `400`) and before the quota
    store. Each path calls admission before anything is reserved, which a guard in
-   `tests/test_guards.py` holds, with a second guard that a free slot is never refused while
-   nobody waits.
+   `tests/test_guards.py` holds, with a second guard that an idle session gets a free slot
+   while nobody waits.
 
 Fairness is work-conserving at the provider, not strictly at every slot. A `429` moves the
 wait into sleeping clients, which the service cannot wake when a slot frees, and a key ahead
@@ -197,11 +201,10 @@ either controller.
 
 ### Measuring turn admission against the product
 
-The next measurement replaces the bench hook with the product itself. It needs a harness
-that scores a `429` as the retry-safe refusal the API defines it to be: waits its
-`Retry-After`, asks for the same turn again, and counts the refusal apart. The harness at this
-change still counts every `429` as a failed request, so with it every refused turn would fail
-the run.
+For a separate serial Inkling measurement, replace the bench hook with the product itself.
+The current harness retries pre-turn refusals after `Retry-After` and counts them separately.
+Historical Glimmer comparisons use the original pinned harness, which counts every `429`
+against the result.
 
 1. Build a candidate from the merged change, its digest recorded, and run it as the
    qualification runs it: one worker, `PI_COMPILER_POOL_SIZE=4`, and the endpoint, model and

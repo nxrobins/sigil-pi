@@ -671,6 +671,19 @@ def test_every_variable_product_main_reads_is_reported_or_excused():
     assert not stale, f"no longer read by product_main: {sorted(stale)}"
 
 
+@pytest.mark.parametrize(("overrides", "slots"), [
+    ({}, 1),
+    ({"PI_LLAMA_SLOTS": "50", "PI_MODEL_IO_PER_COMPILER": "13"}, 50),
+    ({"PI_LLAMA_SLOTS": "50", "PI_MODEL_IO_PER_COMPILER": "13", "PI_PROVIDER_SLOTS": "7"}, 7),
+])
+def test_admission_defaults_to_configured_llama_slots(tmp_path, monkeypatch, overrides, slots):
+    booted = _boot(tmp_path, monkeypatch, _metrics, forge_bin=_stand_in(tmp_path),
+                   env=overrides)
+    settings = booted.result["effective_settings"]
+    assert booted.service.admission.provider_slots == settings["provider_slots"] == slots
+    assert booted.service.admission.extra_in_flight == settings["extra_in_flight_turns"] == 2
+
+
 def test_the_metrics_record_the_settings_in_force(tmp_path, monkeypatch):
     env = {name: value for name, (_, value, _) in REPORTED.items()}
     booted = _boot(tmp_path, monkeypatch, _metrics, forge_bin=_stand_in(tmp_path),

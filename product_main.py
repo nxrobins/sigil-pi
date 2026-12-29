@@ -213,12 +213,6 @@ def run():
     if turn_lease <= turn_deadline:
         raise ConfigError(
             "PI_TURN_LEASE_SECONDS must be greater than PI_TURN_DEADLINE_SECONDS")
-    # Turn admission (docs/capacity.md, "Turn admission"): how many model
-    # calls the provider truly serves at once, and how many more turns may be
-    # in flight to cover their time away from it. A turn past both is refused
-    # with 429 before it begins.
-    provider_slots = _positive_env_int("PI_PROVIDER_SLOTS", 1)
-    extra_in_flight = _positive_env_int("PI_EXTRA_IN_FLIGHT_TURNS", 2)
     max_history_bytes = _positive_env_int("PI_MAX_HISTORY_BYTES", MAX_HISTORY_BYTES)
     max_tool_result_bytes = _positive_env_int(
         "PI_MAX_TOOL_RESULT_BYTES", MAX_TOOL_RESULT_BYTES)
@@ -246,6 +240,10 @@ def run():
     llama_slots = _env_int("PI_LLAMA_SLOTS", 0)
     if not 0 <= llama_slots <= 64 or (llama_slots and io_slots == 1):
         raise ConfigError("PI_LLAMA_SLOTS must be 0 or 1..64 with PI_MODEL_IO_PER_COMPILER > 1")
+    # Explicit slot routing already declares the provider's capacity.
+    # Allow operators to specify lower measured concurrency independently.
+    provider_slots = _positive_env_int("PI_PROVIDER_SLOTS", llama_slots or 1)
+    extra_in_flight = _positive_env_int("PI_EXTRA_IN_FLIGHT_TURNS", 2)
     http_timeout_ms = _positive_env_int("PI_MODEL_HTTP_TIMEOUT_MS", 60_000)
     if http_timeout_ms > 60_000:
         raise ConfigError("PI_MODEL_HTTP_TIMEOUT_MS must not exceed 60000")

@@ -70,6 +70,22 @@ def test_at_most_provider_slots_plus_the_extra_turns_are_in_flight():
     _admit(admission, "t3")
 
 
+def test_busy_session_neither_reserves_capacity_nor_jumps_the_line_on_retry():
+    clock = Clock()
+    admission = _admission(clock, initial_turn_s=10, deadline_s=5)
+    first = _admit(admission, "A")
+    for _ in range(5):
+        assert _refused(admission, "A") <= 5
+    assert admission.snapshot()["waiting"] == 0
+    _admit(admission, "B")
+    _admit(admission, "C")
+    _refused(admission, "D")
+    _refused(admission, "A")
+    first.leave()
+    _refused(admission, "A")  # D is still owed the free slot
+    _admit(admission, "D")
+
+
 def test_turns_are_admitted_up_to_the_cap_however_long_turns_have_taken():
     """No latency guard: a slow average refuses nothing below the cap. The
     prototype's refused a second turn once the average passed 7.5 s, and
@@ -167,7 +183,7 @@ def test_a_key_new_to_a_busy_service_starts_level_with_the_line():
     _refused(admission, "A")                    # in line, 5 turns each
     _refused(admission, "B")
     full[0].leave()
-    _admit(admission, "N")                      # a free slot and nobody owed
+    _admit(admission, "N").leave()              # a free slot and nobody owed
     full[1].leave()
     _refused(admission, "N")                    # level with A and B, then served once
     _admit(admission, "A")                      # so it gives way to the line
@@ -467,6 +483,7 @@ def test_a_cancelled_turn_returns_its_slot_and_charges_no_one():
     admission = _admission(clock, initial_turn_s=3.0)
     ticket = _admit(admission, "A")
     clock.advance(5.0)
+    _refused(admission, "A")
     ticket.cancel()
     assert admission.snapshot()["in_flight"] == 0
     assert admission.snapshot()["turn_seconds"] == 3.0      # no 0 s or 5 s turn learned
@@ -574,6 +591,7 @@ def test_in_flight_is_the_count_of_outstanding_turns_and_an_idle_service_admits(
             if ticket is None:
                 assert 1 <= retry_after <= admission.deadline_s
             else:
+                assert all(previous.key != arg for previous in outstanding)
                 outstanding.append(ticket)
         elif op in ("leave", "cancel") and outstanding:
             ticket = outstanding.pop(arg % len(outstanding))

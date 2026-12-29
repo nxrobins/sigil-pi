@@ -647,8 +647,9 @@ class TurnAdmission:
     Capacity. At most ``provider_slots + extra_in_flight`` turns are in
     flight: one per turn the provider truly serves at once (1 for local
     Inkling, whatever Ollama is set to), and a few more to cover the time each
-    turn spends away from it compiling and running tools. Below that, a turn
-    nobody is owed is always admitted: what bounds a turn's latency is the cap,
+    turn spends away from it compiling and running tools. A busy session
+    cannot run a second turn. Below the cap, a runnable turn nobody is owed
+    is always admitted: what bounds a turn's latency is the cap,
     which bounds the turns queued ahead of it, and the hard turn deadline.
     There is no latency guard. The prototype's refused a turn when one more
     was expected, by Little's law on the average turn time, to take longer
@@ -755,6 +756,12 @@ class TurnAdmission:
                     del self._line[waiting]
             own = self._share(self._tenants, tenant, now)
             mine = self._share(self._sessions, key, now)
+            if mine.active:
+                # This session can only run one turn. Waiting on its lock
+                # would take a slot and a quota lease from runnable turns.
+                # Stay out of the line too: a retry competes normally once
+                # the active ticket is closed, even if it was cancelled.
+                return None, max(1, min(int(self.deadline_s), math.ceil(self._turn_seconds)))
             # Tenants in line for a slot, and this tenant's other sessions
             # that wait, for a slot or for their tenant's next turn.
             tenants_waiting, siblings_waiting = {}, []
