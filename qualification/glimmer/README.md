@@ -9,6 +9,12 @@ and after the measurement identify the server. The only code sending model
 requests is the app's SIGIL guest, including for token counting. No Ollama
 adapter is involved.
 
+The original harness is SHA-256 `bfbc5adc…`: `measure.py` refuses any other
+`scripts/load_test.py`, and `verify.py` compares the recorded digest with the
+checkout's. The harness has since begun counting 429 refusals apart from
+requests (`docs/capacity.md`, criterion 2), so mount a checkout of `afab14b`,
+whose `scripts/load_test.py` is that harness, to run or verify this fixture.
+
 ## Local Glimmer session recall
 
 See the [50-client results and verification commands](../../docs/evidence/load-measurement-glimmer-recall.md)
