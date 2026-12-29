@@ -14,10 +14,9 @@
 #               busy processes) still run
 #   dur=S       load length in seconds (default 1500)
 #   name=N      output dirs $BENCH_OUT/N and $BENCH_OUT/N-host (default knee-25)
-#   reload=S    S seconds into the load, restart Inkling's runner without pausing the load:
-#               ask Ollama to unload it (keep_alive 0), and if the runner is still the same
-#               process 30 s later, SIGTERM it. The next call loads a fresh runner. That
-#               resets the runner's memory while giving the GPU only seconds of rest.
+#   reload=S    S seconds after the harness starts, drain this adapter's requests and ask
+#               a dedicated, initially idle Ollama to unload Inkling. The next benchmark
+#               request loads it again. See adapter.json for the observed transitions.
 # Phases (marks.jsonl):
 #   armed      waiting for powermetrics' output file to appear (up to 2 h; skipped by nopm)
 #   baseline   60 s idle, GPU and memory at rest
@@ -43,6 +42,7 @@ for a in "$@"; do
     *) print "unknown argument: $a"; exit 2 ;;
   esac
 done
+(( dur > 0 && reload_at < dur )) || { print "need dur > 0 and 0 <= reload < dur"; exit 2 }
 H=$OUT/$O-host
 PM=$H/powermetrics.plist
 
@@ -51,32 +51,16 @@ mark() {
   print -r -- "$(date '+%H:%M:%S') $1"
 }
 digest() {
-  curl -s http://127.0.0.1:11434/api/tags | python3 -c "import json,sys; print([m['digest'] for m in json.load(sys.stdin)['models'] if m['name'].startswith('inkling-2-mini')][0])"
+  python3 $BENCH/ollama_reload.py
 }
 calls() { grep -c 'POST     "/v1/messages"' $L }
-runner_pid() { pgrep -f 'ollama runner' | head -1 }
-restart_runner() {
-  sleep $reload_at
-  local old=$(runner_pid) new
-  mark "unload requested (runner pid ${old:-none})"
-  curl -s http://127.0.0.1:11434/api/generate -d '{"model": "inkling-2-mini:latest", "keep_alive": 0}' > /dev/null
-  for i in {1..30}; do [[ $(runner_pid) != $old ]] && break; sleep 1; done
-  if [[ -n $old && $(runner_pid) == $old ]]; then
-    kill -TERM $old && mark "runner $old still up after 30 s: sent SIGTERM"
-  fi
-  for i in {1..120}; do new=$(runner_pid); [[ -n $new && $new != $old ]] && break; sleep 1; done
-  if [[ -n $new && $new != $old ]]; then mark "reloaded (runner pid $new)"; else mark "no new runner within 150 s"; fi
-}
 
 [ -e $OUT/$O ] && { print "$OUT/$O already exists"; exit 2 }
 docker info > /dev/null 2>&1 || { print "Docker is not reachable; start Docker Desktop first"; exit 4 }
-mkdir -p $H
-# The bench harness is scripts/load_test.py plus the 429 scoring of load_test_backoff.patch.
-rm -f $OUT/load_test_backoff.py
-patch -s -o $OUT/load_test_backoff.py $REPO/scripts/load_test.py $BENCH/load_test_backoff.patch ||
-  { print "bench/load_test_backoff.patch no longer applies to scripts/load_test.py"; exit 6 }
+mkdir -p $H || exit 5
 log_start=$(wc -l < $L | tr -d ' ')
-print "inkling before: $(digest)"
+before=$(digest) || exit 6
+print "inkling before: $before"
 print "ollama /v1/messages before: $(calls)"
 python3 $BENCH/gpu_watch.py $H/gpu.jsonl 5 &
 watcher=$!
@@ -95,16 +79,17 @@ mark baseline
 sleep 60
 
 mark load
-if (( reload_at )); then
-  restart_runner &
-  reloader=$!
-  trap 'kill $watcher $reloader 2>/dev/null' EXIT
-fi
-docker run --rm --platform linux/amd64 -e SERVER_SCRIPT=serve_supremum.py -e HARNESS=/out/load_test_backoff.py \
+docker run --rm --platform linux/amd64 -e SERVER_SCRIPT=serve_supremum.py \
+  -e RELOAD_AT=$reload_at -e INKLING_DIGEST=$before \
   -v $RELEASE:/rel:ro -v $REPO:/src:ro -v $BENCH:/bench:ro -v $OUT:/out $IMAGE \
   python3 /bench/load_ab.py /rel /src /out/$O hostcall,admit,nocount,noguard $dur 50 > $H/load.out 2>&1
-mark "load done (exit $?)"
-[ -e $OUT/$O/adapter.json ] || { mark "load did not run: see load.out"; tail -5 $H/load.out; exit 5 }
+result=$?
+mark "load done (exit $result)"
+if (( result != 0 )) || [[ ! -s $OUT/$O/adapter.json || ! -s $OUT/$O/load-test.json ]]; then
+  mark "load or reload failed: see load.out"
+  tail -5 $H/load.out
+  exit 5
+fi
 
 sleep 60
 mark rest-1m
@@ -115,7 +100,9 @@ python3 $BENCH/recovery_probe.py 8 rest-4m | tee -a $H/recovery.txt
 mark done
 sleep 15
 
-print "inkling after: $(digest)"
+after=$(digest) || exit 6
+print "inkling after: $after"
+[[ $after == $before ]] || { print "Inkling digest changed during the run"; exit 6 }
 print "ollama /v1/messages after: $(calls)"
 print "runner events during the run:"
 tail -n +$log_start $L | grep -E "starting mlx runner|stopping mlx runner|MLX automatic parallelism" | cut -c1-170

@@ -286,8 +286,9 @@ Provider-side numbers come from Ollama's own log: `bench/ollama_busy.py` (busy t
 per-call service time) and `bench/ollama_calls.py` (prefix-cache result, prefill and decode
 per call).
 
-The experiments used the harness with `bench/load_test_backoff.patch` applied, a copy that
-honored `Retry-After` and counted refusals separately. The numbers support comparisons only.
+The experiments used a copy of the harness that honored `Retry-After` and counted
+refusals separately. The benchmark driver now uses [the repository harness](../scripts/load_test.py)
+directly. The numbers support comparisons only.
 Use the unmodified qualification harness and its [scoring rules](capacity.md) for a gate run.
 
 ### 7.1 Admission, 50 clients, one hour
@@ -526,7 +527,9 @@ floor of 11, and 2 tool turns called no tool.
 16:21–17:05 PST, same levers and digest, with `bench/knee_run.sh nopm dur=2520 reload=900`.
 - **The restart:** at minute 15 the script asked Ollama to unload Inkling. Under steady load
   Ollama kept the runner, because each new call brings its own keep-alive. After 30 s the
-  script sent the runner SIGTERM.
+  original script sent the runner SIGTERM. The [current benchmark](../bench/README.md#optional-inkling-reload)
+  drains its own calls and verifies a model-specific unload through Ollama's API. It never
+  signals an Ollama process, so timings from the two procedures can differ.
 - **The new runner** was serving 3 s later. Two provider calls failed with `500`, but no
   measured turn failed: 801 of 801 succeeded, 19.1 turns/min, 16 per client against a
   pro-rated floor of 18.

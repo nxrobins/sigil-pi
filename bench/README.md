@@ -29,8 +29,8 @@ Running load:
 | `serve_variant.py` | The release as shipped (`baseline`) or with the model call made by the host instead of a compiler slot (`hostcall`). |
 | `serve_supremum.py` | The release plus any of the levers `hostcall`, `admit`, `nocount`, `noguard` (doc §5, §7). |
 | `admission.py` | The fair admission policy behind `admit`. |
-| `load_test_backoff.patch` | Applied to `scripts/load_test.py`: a `429` is retried after its `Retry-After` and counted apart from measured requests. This is the scoring proposed in #61; once that lands, use the harness as is. |
-| `knee_run.sh` | A sustained 50-client run with GPU and memory sampling, optional powermetrics, and an optional mid-run runner restart (doc §7.5). |
+| `knee_run.sh` | A sustained 50-client run with GPU and memory sampling, optional powermetrics, and an optional mid-run Inkling reload (doc §7.5). |
+| `ollama_reload.py` | Checks the exact Inkling tag and digest, requests a model unload and verifies that the next workload requests load it again. |
 
 Timing one turn:
 
@@ -61,14 +61,20 @@ Analysis:
 
 ## Running
 
+The driver runs the mounted repository's [load harness](../scripts/load_test.py)
+directly. It counts pre-admission refusals separately and follows `Retry-After`.
+An in-turn `429` remains a failure. See [the scoring rules](../docs/capacity.md).
+Every benchmark uses `--smoke-test`, so the harness exits 1 even when it writes a
+complete report. The driver checks for the report and records the exit code in
+`adapter.json`. Check `load-test.json` for failed criteria. These runs cannot qualify a release.
+
 An hour with admission control (doc §7.1), from the repo root:
 
 ```bash
 export RELEASE=/path/to/sigil-pi-0.5.0-linux-x86_64 OUT=$PWD/bench/out
 mkdir -p "$OUT"
-patch -o "$OUT/load_test_backoff.py" scripts/load_test.py bench/load_test_backoff.patch
 docker run --rm --platform linux/amd64 \
-  -e SERVER_SCRIPT=serve_supremum.py -e HARNESS=/out/load_test_backoff.py \
+  -e SERVER_SCRIPT=serve_supremum.py \
   -v "$RELEASE":/rel:ro -v "$PWD":/src:ro -v "$PWD/bench":/bench:ro -v "$OUT":/out \
   sigil-pi-h1-drill-amd64:20261112 \
   python3 /bench/load_ab.py /rel /src /out/fair-hour-50 hostcall,admit,nocount 3600 50
@@ -79,12 +85,33 @@ python3 bench/ollama_busy.py /opt/homebrew/var/log/ollama.log bench/out/fair-hou
 
 Add `noguard` to the levers for the guard-off hour (§7.4).
 
-The reload test (§7.5), 42 minutes of load with the runner restarted at minute 15:
+### Optional Inkling reload
+
+Use a **dedicated Ollama instance** for `reload=S`. It must start with no models loaded.
+Keep other clients off that instance for the entire run. Ollama's model list cannot
+distinguish two clients of the same model. Omit `reload` or use `reload=0` to leave
+model lifecycle management to Ollama.
+
+For a 42-minute run with a reload scheduled 15 minutes after the harness starts:
 
 ```bash
 RELEASE=/path/to/sigil-pi-0.5.0-linux-x86_64 zsh bench/knee_run.sh nopm dur=2520 name=reload-42 reload=900
 python3 bench/knee_analyze.py bench/out/reload-42-host
 ```
+
+The adapter pauses new forwards and drains its own calls. It requires a successful
+generation and a single loaded `inkling-2-mini:latest` matching the original digest.
+It asks Ollama to [unload that model](https://docs.ollama.com/faq#how-do-i-keep-a-model-loaded-in-memory-or-make-it-unload-immediately)
+with an empty request and `keep_alive=0`. It checks [the running model list](https://docs.ollama.com/api/ps)
+for absence, resumes forwarding, then verifies that the same digest returns. No
+Ollama process receives a signal. The brief pause affects measured latency, so this
+differs from the forced restart in the historical study.
+
+The driver records timestamps and the outcome under `reload` in `adapter.json`.
+If the model identity changes or the reload cannot be verified, the run exits
+nonzero. Check the host directory's `load.out` for the failure. The driver waits
+up to 15 seconds for requests to drain, 10 seconds for unloading and 60 seconds for
+the workload to load the model again.
 
 Leave out `nopm` to have `knee_run.sh` wait, up to 2 hours, for a powermetrics trace in the
 run's `-host` directory. Start it yourself, since it needs sudo:
