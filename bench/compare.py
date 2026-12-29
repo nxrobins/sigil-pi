@@ -14,6 +14,14 @@ def row(label, values):
     print(f"{label:<34}" + "".join(f"{str(v):>26}" for v in values))
 
 
+def generation_rise(samples):
+    # Even a run with failed metrics requests produces a useful failure report.
+    if len(samples) < 2:
+        return "-"
+    first, last = (s.get("runtime_generation") for s in (samples[0], samples[-1]))
+    return last - first if type(first) is int and type(last) is int else "-"
+
+
 row("", [name for name, _, _ in runs])
 row("measured interval (s)", [r["actual_wall_seconds"] for _, r, _ in runs])
 row("session setups failed", [r["seed_failures"] for _, r, _ in runs])
@@ -21,8 +29,7 @@ for profile in ("single_step", "tool_using"):
     p = [r["profiles"][profile] for _, r, _ in runs]
     row(f"{profile}: ok / requests", [f"{x['successes']} / {x['requests']}" for x in p])
     row(f"{profile}: statuses", [json.dumps(x["statuses"], sort_keys=True) for x in p])
-    # 429s are counted apart from requests since the bench harness's refusal
-    # fix; a report from before it has no such count (its 429s are statuses).
+    # Older reports only have statuses. Newer ones separate pre-turn refusals.
     row(f"{profile}: 429 refusals", [json.dumps(x["refusals"], sort_keys=True)
                                      if "refusals" in x else "-" for x in p])
     row(f"{profile}: latency p50/p95 (s)",
@@ -34,11 +41,10 @@ for profile in ("single_step", "tool_using"):
     row(f"{profile}: recall fail / checks", [f"{x['continuity_failures']} / {x['continuity_checks']}" for x in p])
     if profile == "tool_using":
         row("tool_using: tool contract violations", [x["tool_contract_violations"] for x in p])
-gen = [(r["resource_samples"][0]["runtime_generation"], r["resource_samples"][-1]["runtime_generation"])
-       for _, r, _ in runs]
-row("compiler kills (generation rise)", [b - a for a, b in gen])
+row("compiler kills (generation rise)", [generation_rise(r["resource_samples"]) for _, r, _ in runs])
 row("successes per minute", [round(sum(x["successes"] for x in r["profiles"].values())
-                                   / (r["actual_wall_seconds"] / 60), 1) for _, r, _ in runs])
+                                   / (r["actual_wall_seconds"] / 60), 1)
+                             if r["actual_wall_seconds"] > 0 else "-" for _, r, _ in runs])
 row("provider count / generate calls", [f"{a['counts'].get('count_requests', 0)} / "
                                         f"{a['counts'].get('generate_requests', 0)}" for _, _, a in runs])
 row("provider calls in flight (peak)", [a["peak_in_flight"] for _, _, a in runs])

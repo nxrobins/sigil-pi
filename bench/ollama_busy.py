@@ -49,6 +49,9 @@ for run in sys.argv[2:]:
     print(f"{os.path.basename(run)}: {len(mine)} /v1/messages in the span, the adapter sent "
           f"{generate + count} ({generate} generate, {count} count); "
           f"non-200: {sum(c[2] != 200 for c in mine)}")
+    if not mine:
+        print("busy time unavailable (no matching calls in the log)\n")
+        continue
     first = min(c[0] for c in mine)
     union = []  # the stays merged into disjoint busy intervals
     for arrival, end in sorted((c[0], c[1]) for c in mine):

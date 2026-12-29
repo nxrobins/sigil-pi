@@ -138,7 +138,13 @@ HTTPServer(("127.0.0.1", int(os.environ["PI_PORT"])), Stub).serve_forever()
     assert profile["refusals"] == {"capacity_exhausted": 1}
     assert profile["failure_classes"] == {"turn_token_budget_exhausted": 1}
     assert profile["statuses"]["429"] == 1
-    subprocess.run([sys.executable, ROOT / "bench/compare.py", out], check=True)
+    assert "failed criteria:" in bench_script("compare.py", out)
+    for samples in ([], [{"runtime_generation": 1}], [{"runtime_generation": None}] * 2):
+        report["resource_samples"] = samples
+        (out / "load-test.json").write_text(json.dumps(report))
+        comparison = bench_script("compare.py", out)
+        assert "failed criteria:" in comparison
+        assert next(line for line in comparison.splitlines() if "generation rise" in line).endswith("-")
 
 
 def bench_script(script, *args):
@@ -215,6 +221,18 @@ def test_ollama_busy_counts_the_part_of_a_stay_before_a_window_boundary(tmp_path
 def test_ollama_busy_counts_token_count_requests_sent_to_the_same_path(tmp_path):
     out = busy_run(tmp_path, {"generate_requests": 1, "count_requests": 1})
     assert "2 /v1/messages in the span, the adapter sent 2 (1 generate, 1 count)" in out
+
+
+def test_ollama_busy_reports_missing_log_coverage_and_continues(tmp_path):
+    busy_run(tmp_path, {"generate_requests": 2})
+    missing = tmp_path / "missing"
+    missing.mkdir()
+    (missing / "adapter.json").write_text(json.dumps({"harness_elapsed_s": 1, "counts": {}}))
+    (missing / "load-test.json").write_text("{}")
+    os.utime(missing / "load-test.json", (1_700_000_000, 1_700_000_000))
+    out = bench_script("ollama_busy.py", tmp_path / "ollama.log", missing, tmp_path / "run")
+    assert "missing: 0 /v1/messages" in out and "busy time unavailable" in out
+    assert " 12% " in first_window(out)
 
 
 def test_turn_bench_gives_each_paired_turn_only_its_own_dispatch_and_model_calls():
