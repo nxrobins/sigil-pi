@@ -150,8 +150,8 @@ and substitutes it in its HTTP shim. The compiler's environment carries no `PI_*
 
 - `PI_REQUESTS_PER_MINUTE` (default `60`) per authenticated tenant.
 - `PI_MAX_CONCURRENT_TURNS` (default `2`) per authenticated tenant.
-- `PI_PROVIDER_SLOTS` defaults to the explicit `PI_LLAMA_SLOTS` count when slot routing
-  is enabled and to `1` otherwise. Set it explicitly if measured concurrency differs from
+- `PI_PROVIDER_SLOTS` defaults to `PI_LLAMA_SLOTS or 1`. This uses the routed slot count
+  when enabled and one otherwise. Set it explicitly if measured concurrency differs from
   the configured slots. For example, local Inkling serves one
   at a time whatever Ollama is set to (`docs/evidence/load-measurement-0.5.0.md`). With
   `PI_EXTRA_IN_FLIGHT_TURNS` (default `2`) it bounds the turns in flight across every tenant,

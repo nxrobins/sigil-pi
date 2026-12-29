@@ -98,6 +98,13 @@ def _expected_default(expression, local_settings):
         return None
     if isinstance(expression, ast.Name) and expression.id in local_settings:
         return {local_settings[expression.id]}
+    if (isinstance(expression, ast.BoolOp) and isinstance(expression.op, ast.Or)
+            and len(expression.values) == 2 and isinstance(expression.values[0], ast.Name)
+            and expression.values[0].id in local_settings):
+        # Both the source setting and its fallback belong in the guide.
+        source, fallback = expression.values
+        return {f"{local_settings[source.id]} or {value}"
+                for value in _expected_default(fallback, local_settings)}
     value = eval(compile(ast.Expression(expression), "<default>", "eval"),
                  vars(product_main))
     if value is None or value == "":
@@ -183,6 +190,8 @@ def test_the_settings_guard_reads_defaults_the_way_the_code_does():
     assert _expected_default(read["PI_THINKING"], local_settings) == {"adaptive"}
     assert _expected_default(read["PI_MAX_TOKENS_PER_TURN"], local_settings) == {
         "PI_TOKEN_RESERVATION_PER_TURN"}
+    assert _expected_default(read["PI_PROVIDER_SLOTS"], local_settings) == {
+        "PI_LLAMA_SLOTS or 1"}
     assert _expected_default(read["PI_STATE"], local_settings) == {".pi-state"}
     assert _expected_default(read["ANTHROPIC_API_KEY"], local_settings) is None
     assert prefixes == {"PI_SECRET_"}
