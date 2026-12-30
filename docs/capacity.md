@@ -83,6 +83,11 @@ or approval of the implemented tenant quota values and reservations.
 
 ## Turn admission
 
+The [Glimmer admission qualification](evidence/load-measurement-glimmer-admission.md)
+passed on a local engineering build with all 50 clients active for an hour. All 6,500
+measured turns and 675 recall checks succeeded. The 50 sessions fit the configured
+provider capacity. Separate regression tests exercise overlapping turns and fair retries.
+
 v0.5.0 began every turn it was asked for. Against local Inkling, which serves one model call
 at a time, the 50-client hour then queued every turn behind the provider until the 120 s
 deadline (`docs/evidence/load-measurement-0.5.0.md`). The product now refuses a turn before it
