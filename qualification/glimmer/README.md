@@ -15,6 +15,14 @@ checkout's. The harness has since begun counting 429 refusals apart from
 requests (`docs/capacity.md`, criterion 2), so mount a checkout of `afab14b`,
 whose `scripts/load_test.py` is that harness, to run or verify this fixture.
 
+## Turn admission
+
+For [the admission hour](../../docs/evidence/load-measurement-glimmer-admission.md)
+use the candidate checkout with only `scripts/load_test.py` mounted from `afab14b`.
+This keeps the operator documents identical to the package and the original harness
+identical to the baseline. Keep slot affinity and prompt lookup enabled. The
+`--admission` comparison checks all prior limits and requires the two new defaults.
+
 ## Local Glimmer session recall
 
 See the [50-client results and verification commands](../../docs/evidence/load-measurement-glimmer-recall.md)

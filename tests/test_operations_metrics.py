@@ -612,6 +612,8 @@ REPORTED = {
     "PI_MAX_SCHEDULE_BYTES_PER_TENANT": (
         "max_schedule_bytes_per_tenant", "8388611", 8_388_611),
     "PI_MAX_EXPORT_BYTES": ("max_export_bytes", "10485763", 10_485_763),
+    "PI_PROVIDER_SLOTS": ("provider_slots", "3", 3),
+    "PI_EXTRA_IN_FLIGHT_TURNS": ("extra_in_flight_turns", "5", 5),
 }
 
 # Every other variable product_main reads, and why the report leaves it out.
@@ -667,6 +669,19 @@ def test_every_variable_product_main_reads_is_reported_or_excused():
         f"in effective_settings nor exclude for a stated reason; add each to one")
     stale = (set(REPORTED) | set(NOT_REPORTED)) - read
     assert not stale, f"no longer read by product_main: {sorted(stale)}"
+
+
+@pytest.mark.parametrize(("overrides", "slots"), [
+    ({}, 1),
+    ({"PI_LLAMA_SLOTS": "50", "PI_MODEL_IO_PER_COMPILER": "13"}, 50),
+    ({"PI_LLAMA_SLOTS": "50", "PI_MODEL_IO_PER_COMPILER": "13", "PI_PROVIDER_SLOTS": "7"}, 7),
+])
+def test_admission_defaults_to_configured_llama_slots(tmp_path, monkeypatch, overrides, slots):
+    booted = _boot(tmp_path, monkeypatch, _metrics, forge_bin=_stand_in(tmp_path),
+                   env=overrides)
+    settings = booted.result["effective_settings"]
+    assert booted.service.admission.provider_slots == settings["provider_slots"] == slots
+    assert booted.service.admission.extra_in_flight == settings["extra_in_flight_turns"] == 2
 
 
 def test_the_metrics_record_the_settings_in_force(tmp_path, monkeypatch):
@@ -725,7 +740,13 @@ def test_each_reported_setting_is_the_value_its_component_received(
         "max_schedules_per_tenant": service.schedule_store.max_per_tenant,
         "max_schedule_bytes_per_tenant": service.schedule_store.max_bytes_per_tenant,
         "max_export_bytes": service.data_manager.max_export_bytes,
+        "provider_slots": service.admission.provider_slots,
+        "extra_in_flight_turns": service.admission.extra_in_flight,
     }
+    # Turns are admitted against the turn deadline, and scheduled turns by
+    # the same admission as chat turns: one share of the provider for both.
+    assert service.admission.deadline_s == received["turn_deadline_seconds"]
+    assert booted.scheduler["admission"] is service.admission
     # The scheduler runs scheduled turns under the same deadline and lease.
     assert booted.scheduler["turn_deadline_s"] == received["turn_deadline_seconds"]
     assert booted.scheduler["lease_s"] == received["turn_lease_seconds"]
@@ -814,6 +835,8 @@ def test_no_secret_or_path_reaches_either_metrics_form(tmp_path, monkeypatch):
     ("PI_LLAMA_SLOTS", "4"),  # requires concurrent I/O
     ("PI_REQUEST_DEADLINE_SECONDS", "0"),
     ("PI_MAX_CONNECTIONS", "-1"),
+    ("PI_PROVIDER_SLOTS", "0"),
+    ("PI_EXTRA_IN_FLIGHT_TURNS", "0"),
     # Refused in product mode, which takes each tenant's from the auth file
     # and the tenant secret source instead (audit F-09).
     ("PI_SECRET_GITHUB", "ghp_a6_refused_tool_credential"),

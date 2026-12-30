@@ -140,8 +140,19 @@ Success:
 }
 ```
 
-The service enforces per-tenant request-rate and active-turn limits. A rejected request is
-`429` with `Retry-After`. Model output naming a tool outside the principal's configured tool
+The service enforces per-tenant request-rate and active-turn limits, and admits turns against
+the model provider's capacity. A rejected request is `429` with `Retry-After`, a whole number
+of seconds: `rate_limited`, `tenant_busy`, or `capacity_exhausted`. A turn is refused with
+`capacity_exhausted` when its session already has a turn in flight, the provider admission
+limit is full, or other tenants or sessions are owed a turn. This refusal precedes quota
+reservation and model execution. A busy session gets the estimated duration of one turn
+as its retry delay and competes for admission again on retry. Turns are shared fairly by
+tenant, then by session within the tenant. The `Retry-After` is when trying again is likely to
+succeed, at most the turn deadline: a session waiting for a free slot is told a random number
+of seconds around its expected wait, so that refused clients do not all return at once, and
+one that has had more than its share is told when the others will have caught up. Refusals
+count against the request-rate limit like any other request, so a client that asks again
+before its `Retry-After` gains nothing and spends its tenant's rate. Model output naming a tool outside the principal's configured tool
 set becomes a denied tool result; hiding a tool from the prompt is not the authorization
 control.
 

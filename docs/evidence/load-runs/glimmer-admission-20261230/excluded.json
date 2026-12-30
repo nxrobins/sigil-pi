@@ -1,0 +1,134 @@
+[
+  {
+    "started": "2026-12-29T18:20:43.837972+00:00",
+    "reason": "Other local models used the GPU",
+    "measured_turns": 6361,
+    "hashes": {
+      "gpu.jsonl": "e99e48f8dfc79c7097c255dee91ad8a5b3fa48b8615460873dd97258e117093d",
+      "instance.json": "28064716b6dab3b1f004c51dae46270d4f53cf46707dfe1dffdbff7a7cfa7bc9",
+      "run-context.json": "b86d5a53870afef4ae9e55232e9fcfbb18ead772d8ac6b099d72b38a5a17569a"
+    },
+    "verification": {
+      "report_sha256": "d6ce6997f1ad8f2debd463799f240bac5d818052162a0ceff048c081363f7b04",
+      "artifact_sha256": "1e7127efa6416562814012fcc7eb5ca632f1047e036bb2ab03a57f39faa3152b",
+      "process_growth": {
+        "rss_bytes": 473624576,
+        "threads": 59,
+        "fds": 209
+      },
+      "gpu": {
+        "samples": 1749,
+        "competing_samples": 20,
+        "peak_gpu_bytes": 50423054336,
+        "peak_provider_kib": 45760336,
+        "busy_samples": 1205,
+        "quiet_seconds": 1200.7,
+        "initial_gpu_bytes": 821198848,
+        "monitored_peers": 8,
+        "peer_counter_changes": 618
+      },
+      "passed": false,
+      "failures": [
+        "competing GPU activity in 20 samples",
+        "another tracked client joined, left or used Metal"
+      ],
+      "conditions": {
+        "baseline_sha256": "a1ecf15f38ef14e2cb0c5fa4b24ffc97288c66a34bcbc5133faa19bb8f226620",
+        "matched_limits": 33,
+        "llama_slots": 50,
+        "admission_defaults": {
+          "provider_slots": 50,
+          "extra_in_flight_turns": 2
+        }
+      }
+    }
+  },
+  {
+    "started": "2026-12-29T19:42:29.033667+00:00",
+    "reason": "Other local models used the GPU",
+    "measured_turns": 6699,
+    "hashes": {
+      "gpu.jsonl": "ec5367f81b19336f169c37196a5ce07fe6a00995f5cb0fcfd1a25f576debdf17",
+      "instance.json": "13036c645cd960bbae52ac1760f050d60844b836e544123bd0e72bb00b3f1c83",
+      "run-context.json": "7df51f7984a359a20eea0cb1768451616483a5aaaaab99075b6f8b94c3294604"
+    },
+    "verification": {
+      "report_sha256": "1b5a5d9ac8aabb156682c1ab4ab16f1b6583465d41e87869ad88af1b9abe956c",
+      "artifact_sha256": "1e7127efa6416562814012fcc7eb5ca632f1047e036bb2ab03a57f39faa3152b",
+      "process_growth": {
+        "rss_bytes": 517558272,
+        "threads": 59,
+        "fds": 218
+      },
+      "gpu": {
+        "samples": 1745,
+        "competing_samples": 19,
+        "peak_gpu_bytes": 50129518592,
+        "peak_provider_kib": 71011312,
+        "busy_samples": 1295,
+        "quiet_seconds": 1200.99,
+        "initial_gpu_bytes": 16498688,
+        "monitored_peers": 8,
+        "peer_counter_changes": 1234
+      },
+      "passed": false,
+      "failures": [
+        "competing GPU activity in 19 samples",
+        "another tracked client joined, left or used Metal"
+      ],
+      "conditions": {
+        "baseline_sha256": "a1ecf15f38ef14e2cb0c5fa4b24ffc97288c66a34bcbc5133faa19bb8f226620",
+        "matched_limits": 33,
+        "llama_slots": 50,
+        "admission_defaults": {
+          "provider_slots": 50,
+          "extra_in_flight_turns": 2
+        }
+      }
+    }
+  },
+  {
+    "started": "2026-12-30T05:21:51.976319+00:00",
+    "reason": "A tracked GPU client restarted",
+    "measured_turns": 6594,
+    "hashes": {
+      "gpu.jsonl": "b0459363c43636295ef3bb88095339647202924500c69b42449e0a5482c798f3",
+      "instance.json": "aeaa6e03efeec308d5a3a65f948af2d056e445170444efa0e8740c185d3f41b1",
+      "run-context.json": "b2c76f8a102b4b9987528ebffc78ee83cace6a55a204d8f2517cbb244e23cc79"
+    },
+    "verification": {
+      "report_sha256": "83b31fafab615eae97a6298148adb554d623f397a16ae06d57eee6fe46d86950",
+      "artifact_sha256": "1e7127efa6416562814012fcc7eb5ca632f1047e036bb2ab03a57f39faa3152b",
+      "process_growth": {
+        "rss_bytes": 505880576,
+        "threads": 59,
+        "fds": 212
+      },
+      "gpu": {
+        "samples": 1747,
+        "competing_samples": 2,
+        "peak_gpu_bytes": 39599177728,
+        "peak_provider_kib": 50227920,
+        "busy_samples": 1187,
+        "quiet_seconds": 1200.04,
+        "initial_gpu_bytes": 17137664,
+        "monitored_peers": 8,
+        "peer_counter_changes": 1249
+      },
+      "passed": false,
+      "failures": [
+        "competing GPU activity in 2 samples",
+        "another tracked client joined, left or used Metal"
+      ],
+      "conditions": {
+        "baseline_sha256": "a1ecf15f38ef14e2cb0c5fa4b24ffc97288c66a34bcbc5133faa19bb8f226620",
+        "matched_limits": 33,
+        "llama_slots": 50,
+        "admission_defaults": {
+          "provider_slots": 50,
+          "extra_in_flight_turns": 2
+        }
+      }
+    }
+  }
+]

@@ -5,7 +5,7 @@ This module reads persisted formats independently of the releases' migration cod
 """
 
 import argparse
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import hashlib
 import json
 from pathlib import Path
@@ -40,8 +40,8 @@ def _schedules(root):
     else:
         _require(marker == ROW_MARKER, "unrecognized schedule store marker")
         schema = 2
-        with sqlite3.connect((root / "product-quotas.sqlite3").as_uri() + "?mode=ro",
-                             uri=True) as db:
+        with closing(sqlite3.connect((root / "product-quotas.sqlite3").as_uri() + "?mode=ro",
+                                     uri=True)) as db:
             db.row_factory = sqlite3.Row
             entries = {row["key"]: dict(row) for row in db.execute(
                 "SELECT s.*, m.message FROM schedules s LEFT JOIN schedule_messages m "

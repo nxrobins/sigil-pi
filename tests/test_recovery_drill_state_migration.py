@@ -36,6 +36,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -650,7 +651,7 @@ def test_nonempty_state_verifier_rejects_plausible_wrong_recovery(
     if wrong == "sandbox":
         (work / "online-restored-state" / LAYOUT_2 / "migration-second.txt").write_bytes(b"lost")
     elif wrong in {"schedule-message", "schedule-last-run", "missing-schedule"}:
-        with sqlite3.connect(work / "upgrade-state" / "product-quotas.sqlite3") as db:
+        with closing(sqlite3.connect(work / "upgrade-state" / "product-quotas.sqlite3")) as db, db:
             if wrong == "schedule-message":
                 db.execute("UPDATE schedule_messages SET message='lost'")
             elif wrong == "schedule-last-run":
