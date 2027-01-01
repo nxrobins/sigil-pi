@@ -34,7 +34,8 @@ def test_product_spawn_gives_the_compiler_no_host_setting_or_credential(tmp_path
     binary = tmp_path / "sigil-mcp"
     binary.write_bytes(b"placeholder")
     monkeypatch.setenv("RAYON_NUM_THREADS", "3")
-    for name, value in {"ANTHROPIC_API_KEY": "provider-canary", "PI_AUDIT_KEY": "audit-canary",
+    for name, value in {"TYPESAFE_API_KEY": "judge-canary",
+                        "ANTHROPIC_API_KEY": "provider-canary", "PI_AUDIT_KEY": "audit-canary",
                         "PI_SECRET_GH": "gh-canary", "PI_AUTH_FILE": "/srv/auth.json",
                         "SIGIL_TRACE": "kept", "LD_LIBRARY_PATH": "/opt/z3/lib"}.items():
         monkeypatch.setenv(name, value)
@@ -128,6 +129,9 @@ class _ToCompiler:
         self.close_error = close_error
         if write_error:
             self._far.close()
+
+    def flush(self):
+        pytest.fail("descriptor transport must never flush a buffered stream")
 
     def fileno(self):
         return self._near.fileno()
@@ -414,14 +418,14 @@ class _ScriptedClient:
         self.closed = False
         self._proc = _Proc()
 
-    def initialize(self, timeout_s=None):
-        self.initialized_with.append(timeout_s)
+    def initialize(self, timeout_s=None, *, deadline_monotonic=None, watchdog_deadline_monotonic=None):
+        self.initialized_with.append((timeout_s, deadline_monotonic, watchdog_deadline_monotonic))
         if self.handshake is not None:
             raise self.handshake
         return {}
 
-    def forge(self, source, *, input="", fuel=100_000, grants=None, timeout_s=None):
-        self.forges.append(timeout_s)
+    def forge(self, source, *, input="", fuel=100_000, grants=None, timeout_s=None, deadline_monotonic=None):
+        self.forges.append((timeout_s, deadline_monotonic))
         step = self.script.pop(0) if self.script else {"status": "ok", "data": {}}
         if isinstance(step, Exception):
             raise step
@@ -756,15 +760,17 @@ def test_http_budget_capability_is_cached_and_negotiation_spends_call_deadline(m
     client = runtime_client.ProductionSigilMCP(proc, deque(), None, timeout_s=1)
     waits = []
     request = client._request
+    clock = _FakeClock()
+    client._clock = clock
 
     def observed(*args, **kwargs):
-        waits.append(kwargs.get('timeout_s'))
+        deadline = kwargs["deadline_monotonic"]
+        waits.append(None if deadline is None else deadline - clock())
+        if args[0] == "tools/list":
+            clock.advance(0.2)
         return request(*args, **kwargs)
 
     client._request = observed
-    monkeypatch.setattr(runtime_client.select, 'select', lambda *args: ([proc.stdout], [], []))
-    times = iter((10.0, 10.2))
-    monkeypatch.setattr(runtime_client.time, 'monotonic', lambda: next(times))
     client.forge('first', grants={'http_timeout_ms': 1000}, timeout_s=0.5)
     client.forge('second', grants={'http_timeout_ms': 500})
     messages = [json.loads(w) for w in proc.stdin.writes]
@@ -811,3 +817,127 @@ def test_http_budget_requires_one_unambiguous_forge_tool(monkeypatch, names):
     with pytest.raises(runtime_client.RuntimeClientError, match='lacks bounded'):
         client.forge('source', grants={'http_timeout_ms': 1000})
     assert [json.loads(w)['method'] for w in proc.stdin.writes] == ['tools/list']
+
+
+def test_supervisor_lock_wait_consumes_the_callers_budget():
+    runtime = runtime_client.SupervisedRuntime(lambda: pytest.fail("expired waiter spawned a compiler"))
+    runtime._lock.acquire()
+    try:
+        with pytest.raises(runtime_client.RuntimeClientTimeout) as error:
+            runtime.forge("stateful", timeout_s=0.01)
+        assert error.value.budget_expired
+    finally:
+        runtime._lock.release()
+        runtime.close()
+
+    clock = _FakeClock()
+    client = _ScriptedClient()
+    runtime = runtime_client.SupervisedRuntime(lambda: client, clock=clock)
+    runtime._client = client
+
+    class DelayedLock:
+        def acquire(self, timeout=None):
+            clock.advance(2)
+            return True
+
+        def release(self):
+            pass
+
+    runtime._lock = DelayedLock()
+    try:
+        with pytest.raises(runtime_client.RuntimeClientTimeout) as error:
+            runtime.forge("stateful", timeout_s=1)
+        assert error.value.budget_expired
+        assert client.forges == []
+    finally:
+        runtime.close()
+
+
+def test_replacement_handshake_timeouts_do_not_poison_later_callers():
+    clock = _FakeClock()
+
+    class HandshakeTimeout(_ScriptedClient):
+        def initialize(self, timeout_s=None, *, deadline_monotonic=None, watchdog_deadline_monotonic=None):
+            clock.advance(deadline_monotonic - clock())
+            raise runtime_client.RuntimeClientTimeout("handshake expired", budget_expired=True)
+
+    spawn = _handing_out(*[HandshakeTimeout() for _ in range(4)], _ScriptedClient())
+    runtime = runtime_client.SupervisedRuntime(spawn, clock=clock)
+    try:
+        for _ in range(4):
+            with pytest.raises(runtime_client.RuntimeClientTimeout):
+                runtime.forge("stateful", timeout_s=1)
+        assert runtime.is_healthy
+        assert runtime.unhealthy_replacements == 0
+        assert runtime.forge("stateful", timeout_s=5)["status"] == "ok"
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize("budget", [0, -0.01])
+@pytest.mark.parametrize("operation", ["initialize", "capability", "forge", "bounded_forge"])
+def test_expired_request_budget_never_writes_or_flushes(monkeypatch, budget, operation):
+    proc = _Proc()
+    client = runtime_client.ProductionSigilMCP(proc, deque(), None)
+    monkeypatch.setattr(runtime_client.select, "poll", lambda: pytest.fail("expired request waited"))
+    with pytest.raises(runtime_client.RuntimeClientTimeout) as error:
+        if operation == "initialize":
+            client.initialize(timeout_s=budget)
+        elif operation == "capability":
+            client._request("tools/list", timeout_s=budget)
+        else:
+            grants = {"http_timeout_ms": 1000} if operation == "bounded_forge" else None
+            client.forge("stateful", grants=grants, timeout_s=budget)
+    assert error.value.budget_expired
+    assert proc.stdin.writes == []
+
+
+@pytest.mark.parametrize("overrun", [0, 0.1])
+def test_capability_parsing_after_expiry_cannot_dispatch_forge(monkeypatch, overrun):
+    clock = _FakeClock()
+    schema = {"tools": [{"name": "sigil_forge", "inputSchema": {"properties": {
+        "grants": {"properties": {"http_timeout_ms": {"type": "integer", "minimum": 1,
+                "maximum": 60000, "x-sigil-http-budget": "single-request-v1"}}}}}}]}
+    client, proc = _client({"jsonrpc": "2.0", "id": 1, "result": schema}, clock=clock)
+    loads = json.loads
+
+    def delayed_parse(raw):
+        result = loads(raw)
+        clock.advance(1 + overrun)
+        return result
+
+    monkeypatch.setattr(runtime_client.json, "loads", delayed_parse)
+    with pytest.raises(runtime_client.RuntimeClientTimeout) as error:
+        client.forge("stateful", grants={"http_timeout_ms": 1000}, timeout_s=1)
+    assert error.value.budget_expired
+    assert [loads(line)["method"] for line in proc.stdin.writes] == ["tools/list"]
+
+
+def test_replacement_spawn_expiry_never_initializes_or_replays(monkeypatch):
+    clock = _FakeClock()
+    monkeypatch.setattr(runtime_client.time, "monotonic", clock)
+    first = _ScriptedClient([runtime_client.RuntimeClientError("dead compiler")])
+    proc = _Proc()
+    expired = runtime_client.ProductionSigilMCP(proc, deque(), None)
+    recovered = _ScriptedClient()
+    clients = iter([first, expired, recovered])
+
+    def spawn():
+        client = next(clients)
+        if client is expired:
+            clock.advance(2)
+        return client
+
+    with runtime_client.SupervisedRuntime(spawn, clock=clock) as runtime:
+        with pytest.raises(runtime_client.RuntimeClientError, match="dead compiler"):
+            runtime.forge("failed operation", timeout_s=5)
+        with pytest.raises(runtime_client.RuntimeClientTimeout) as error:
+            runtime.forge("expired replacement", timeout_s=1)
+        assert error.value.budget_expired
+        assert proc.stdin.writes == []
+        assert proc.killed
+        assert runtime.unhealthy_replacements == 1
+        assert runtime.is_healthy
+        assert runtime.forge("next operation", timeout_s=5)["status"] == "ok"
+        assert len(recovered.forges) == 1
+        assert len(first.forges) == 1

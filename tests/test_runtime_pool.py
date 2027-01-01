@@ -38,6 +38,16 @@ def test_two_forges_overlap_and_queued_deadline_leaves_them_alive():
         assert pool.forge(lambda: 'next') == 'next'
 
 
+def test_checkout_reports_wait_for_expiry_and_success():
+    seen = []
+    with runtime.RuntimePool(Client, size=1) as pool:
+        with pytest.raises(runtime.RuntimeClientTimeout):
+            pool.forge(lambda: pytest.fail("expired"), deadline_monotonic=time.monotonic(),
+                       on_checkout=lambda: seen.append("expired"))
+        pool.forge(lambda: seen.append("dispatch"), on_checkout=lambda: seen.append("ready"))
+    assert seen == ["expired", "ready", "dispatch"]
+
+
 @pytest.mark.parametrize('size', [0, -1, 33, True, 1.5])
 def test_invalid_pool_size(size):
     with pytest.raises(ValueError):

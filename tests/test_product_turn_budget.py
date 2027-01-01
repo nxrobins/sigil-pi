@@ -119,13 +119,13 @@ def _prepare(tmp_path, monkeypatch, env=()):
         is_healthy = True
         _proc = SimpleNamespace(pid=os.getpid(), kill=lambda: None, poll=lambda: None)
 
-        def initialize(self, timeout_s=None):
+        def initialize(self, timeout_s=None, *, deadline_monotonic=None, watchdog_deadline_monotonic=None):
             return {}
 
         def close(self):
             pass
 
-        def forge(self, source, *, input="", fuel=0, grants=None, timeout_s=None):
+        def forge(self, source, *, input="", fuel=0, grants=None, timeout_s=None, deadline_monotonic=None):
             return {"status": "ok", "data": {"output_text": TOOL_OUTPUT}}
 
     def spawn(path, timeout_s=90.0, generation=0):
@@ -552,6 +552,8 @@ def _agent_arguments_product_main_passes():
 
 # The settings PiAgent takes that the product leaves alone, and why.
 NOT_PASSED = {
+    "memory_judgment": "Wave memory is disabled in the product service",
+    "provider_timeout_ms": "research-only provider cap; product uses http_timeout_ms",
     "manifest_path": "the product serves the tools in the bundled tools/manifest.json",
     "turn_deadline_s": "the product gives each turn a hard deadline of its own "
                        "(deadline_monotonic, from PI_TURN_DEADLINE_SECONDS)",

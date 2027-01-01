@@ -73,7 +73,7 @@ class Compiler:
         self.parses = 0
         self.fault = fault
 
-    def forge(self, source, *, input="", fuel=0, grants=None, timeout_s=None):
+    def forge(self, source, *, input="", fuel=0, grants=None, timeout_s=None, deadline_monotonic=None):
         kind = AUDIT_KIND[source]
         self.ran.append(kind)
         if self.fault is not None and self.fault(kind):

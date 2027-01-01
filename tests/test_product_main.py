@@ -137,7 +137,7 @@ def _install_happy_runtime(monkeypatch, *, scheduler_drains=True,
     class FakeMCP:
         is_healthy = True
 
-        def initialize(self, timeout_s=None):
+        def initialize(self, timeout_s=None, *, deadline_monotonic=None, watchdog_deadline_monotonic=None):
             # Fired by SupervisedRuntime.__enter__ now, not by run() itself:
             # the handshake belongs to whoever owns the connection's lifecycle.
             events.append(("mcp_initialize", None))
@@ -311,7 +311,7 @@ def test_every_compiler_generation_is_re_verified_against_the_pin(tmp_path, monk
         @classmethod
         def spawn(cls, path, timeout_s=90.0, generation=0):
             spawned.append(generation)
-            return SimpleNamespace(initialize=lambda timeout_s=None: {},
+            return SimpleNamespace(initialize=lambda timeout_s=None, deadline_monotonic=None, watchdog_deadline_monotonic=None: {},
                                    close=lambda: None, is_healthy=True,
                                    _proc=SimpleNamespace(kill=lambda: None))
 
@@ -354,10 +354,12 @@ def test_startup_refuses_customer_state_without_quota_registry(tmp_path, monkeyp
 
 @pytest.mark.parametrize('size', [1, 2])
 def test_product_handshake_uses_configured_mcp_budget(monkeypatch, size):
+    import time
     timeouts = []
     def spawn(*args, **kwargs):
-        return SimpleNamespace(initialize=lambda timeout_s=None: timeouts.append(timeout_s),
+        return SimpleNamespace(initialize=lambda *, deadline_monotonic, watchdog_deadline_monotonic:
+                                   timeouts.append(watchdog_deadline_monotonic - time.monotonic()),
                                close=lambda: None)
     monkeypatch.setattr(product_main.ProductionSigilMCP, 'spawn', spawn)
     with product_main.build_runtime('binary', 30, lambda _: None, pool_size=size):
-        assert timeouts == [30]*size
+        assert timeouts == pytest.approx([30]*size, abs=1)

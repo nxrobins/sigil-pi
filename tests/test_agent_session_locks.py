@@ -594,6 +594,16 @@ def test_threads_left_to_themselves_never_run_two_turns_of_one_session_together(
     harness.agent.max_history_bytes = 10 ** 9   # nothing is cut from a history
     kinds = ("replies", "replies", "fails", "will not wait long", "is too late")
     outcomes = {kind: [] for kind in kinds}
+    # The deadline can expire after acquisition but before the first model
+    # call. Observe both boundaries and account for every persisted turn.
+    entered = []
+    run_locked = harness.agent._turn_locked
+
+    def track_locked(session, message, *args, **kwargs):
+        entered.append((session, message))
+        return run_locked(session, message, *args, **kwargs)
+
+    harness.agent._turn_locked = track_locked
 
     def work(thread):
         for n in range(turns_each):
@@ -632,8 +642,12 @@ def test_threads_left_to_themselves_never_run_two_turns_of_one_session_together(
         f"two turns of one session were in the model call at once, "
         f"{len(harness.together)} time(s): {harness.together[:3]}")
     for session in sessions:
-        got_the_lock = [message for owner, message in harness.order
-                        if owner == session]
+        got_the_lock = [message for owner, message in entered if owner == session]
+        model_calls = [message for owner, message in harness.order if owner == session]
+        dispatched = set(model_calls)
+        assert model_calls == [msg for msg in got_the_lock if msg in dispatched]
+        assert all(msg.endswith("will not wait long") for msg in got_the_lock
+                   if msg not in dispatched)
         saved = [entry["content"] for entry in harness.store.histories[session]
                  if entry["role"] == "user"]
         assert len(got_the_lock) > turns_each

@@ -1,7 +1,7 @@
 # sigil-pi packaging.
 #
 # The Python side has NO third-party runtime dependencies — agent.py imports
-# only the standard library plus this repo's own toolchain module. That is not
+# only the standard library plus this repo's own modules. That is not
 # an accident of a small project: the host is the trusted orchestrator for
 # sandboxed guests, and every runtime dependency it takes on is code running
 # outside the sandbox with the operator's api key in the same process.
@@ -64,7 +64,7 @@ py-modules = [
     "agent", "toolchain", "make_chat_turn",
     # the v1 product host and the vendored runtime client it forges through
     "product_main", "product_service", "runtime_client", "model_io", "provider_admission", "sigil_compose",
-    "state_tool", "glimmer_tools",
+    "state_tool", "memory_judgment", "memory_context", "glimmer_tools",
 ]
 
 [tool.ruff]

@@ -27,6 +27,8 @@ APP_FILES = (
     "product_main.py",
     "product_service.py",
     "runtime_client.py",
+    "memory_context.py",
+    "memory_judgment.py",
     "model_io.py",
     "provider_admission.py",
     "glimmer_tools.py",

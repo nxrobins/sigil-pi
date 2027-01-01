@@ -12,6 +12,34 @@ from product_main import build_runtime
 from runtime_client import RuntimeClientTimeout, RuntimeProtocolError
 
 
+@pytest.mark.parametrize("stage", ["handoff", "parse"])
+@pytest.mark.parametrize("caller", [True, False])
+def test_completed_io_still_obeys_the_original_deadline(monkeypatch, stage, caller):
+    from model_io import ModelIoClient
+    now = [10.0]
+    client = ModelIoClient(None, None, None, timeout_s=5, clock=lambda: now[0])
+    client._guard = threading.Lock()
+    client._pending = {}
+    client._broken = False
+    client._send = lambda frame, deadline: True
+    ticket = client._submit("sigil/forgeIO", {}, 12.0 if caller else 20.0)
+    ticket.reply.set_result({"result": '{"status":"ok"}'})
+    assert ticket.deadline == (12.0 if caller else 15.0)
+    if stage == "handoff":
+        now[0] = ticket.deadline
+    else:
+        loads = json.loads
+
+        def parse(raw):
+            now[0] = ticket.deadline
+            return loads(raw)
+
+        monkeypatch.setattr(json, "loads", parse)
+    with pytest.raises(RuntimeClientTimeout) as expired:
+        ticket.envelope()
+    assert expired.value.budget_expired is caller
+
+
 @pytest.fixture
 def fixture(tmp_path):
     needs_toolchain()

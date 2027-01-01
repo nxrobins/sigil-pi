@@ -90,13 +90,13 @@ class Compiler:
         self.tool_calls = tool_calls
         self._lock = threading.Lock()
 
-    def initialize(self, timeout_s=None):
+    def initialize(self, timeout_s=None, *, deadline_monotonic=None, watchdog_deadline_monotonic=None):
         return {}
 
     def close(self):
         pass
 
-    def forge(self, source, *, input="", fuel=0, grants=None, timeout_s=None):
+    def forge(self, source, *, input="", fuel=0, grants=None, timeout_s=None, deadline_monotonic=None):
         kind = {"LLM": "llm", "PARSE": "parse", "COUNT_PARSE": "count_parse", TOOL_SRC: "tool"}[source]
         if source == "LLM" and "/count_tokens|" in input:
             kind = "token_count"

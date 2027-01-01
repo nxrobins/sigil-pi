@@ -127,6 +127,7 @@ def test_fifty_clients_cannot_triple_a_fast_outage(agent):
 def test_insufficient_time_for_another_slow_attempt(agent, monkeypatch):
     clock = [0.]
     monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(agent, "_now", time.monotonic)
     agent._turn_context.deadline = 120
     agent._sleep = lambda _: pytest.fail("late retry")
     def fail(*args, **kwargs):
@@ -217,6 +218,7 @@ def test_failed_turn_releases_its_slot_and_clears_local_state(agent):
 def test_short_grant_at_turn_end_does_not_reduce_shared_capacity(agent, monkeypatch):
     clock = [0.]
     monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(agent, "_now", time.monotonic)
     agent._turn_context.deadline = 3
     initial = agent._provider.limit
 
@@ -234,6 +236,7 @@ def test_short_grant_at_turn_end_does_not_reduce_shared_capacity(agent, monkeypa
 def test_backoff_overrun_cannot_dispatch_a_late_retry(agent, monkeypatch):
     clock = [0.]
     monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(agent, "_now", time.monotonic)
     agent._turn_context.deadline = 10
     def oversleep(_):
         clock[0] = 8.
@@ -258,6 +261,7 @@ def test_dedicated_slots_back_off_only_on_explicit_overload(agent, monkeypatch, 
     agent._turn_queue = _TurnQueue(52, 50)
     clock = [0.]
     monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(agent, "_now", time.monotonic)
     context = agent._turn_context
     context.forge_queue_wait_ms = 0
     context.deadline = 120

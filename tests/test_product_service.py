@@ -1711,10 +1711,11 @@ def test_real_agent_deadline_bounds_forge_and_persists_partial_turn(tmp_path, mo
     forged = []
 
     class SlowRuntime:
-        def forge(self, *args, timeout_s=None, **kwargs):
-            assert timeout_s is not None and timeout_s > 0
-            forged.append(timeout_s)
-            clock["now"] += timeout_s + 0.005   # wedged until past its budget
+        def forge(self, *args, deadline_monotonic=None, **kwargs):
+            remaining = deadline_monotonic - clock["now"]
+            assert remaining > 0
+            forged.append(remaining)
+            clock["now"] = deadline_monotonic + 0.005
             raise RuntimeError("simulated wedged compiler")
 
     class StalledStore(SessionStore):

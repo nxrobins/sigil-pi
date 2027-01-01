@@ -16,6 +16,7 @@ import textwrap
 import tomllib
 from pathlib import Path
 
+import pytest
 from hypothesis import given, settings, strategies as st
 
 PI_ROOT = Path(__file__).resolve().parent.parent
@@ -270,7 +271,135 @@ def test_the_host_injection_rule_sees_a_header_built_in_byte_stores():
     assert "uses post_hdrs" in problems, problems
 
 
-def test_m7_session_concurrency_and_isolation_invariants():
+def _session_agent(tmp_path, **kwargs):
+    from agent import PiAgent, SessionStore
+    return PiAgent("http://127.0.0.1:9/v1/messages", "unused",
+                   store=SessionStore(tmp_path / "sessions"),
+                   sandbox_root=tmp_path / "sandboxes", mcp=None, **kwargs)
+
+
+def test_m7_session_concurrency_and_isolation_invariants(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    from agent import SessionStore
+
+    agent = _session_agent(tmp_path)
+    entered, release, queued, second_entered = (Event() for _ in range(4))
+    original_lock = agent._session_lock
+    payloads = {}
+
+    def session_lock(session):
+        lock = original_lock(session)
+        if session == "same" and entered.is_set():
+            queued.set()
+        return lock
+
+    def llm(payload, session=None):
+        message = payload["messages"][-1]["content"]
+        payloads[message] = list(payload["messages"])
+        if message == "first":
+            entered.set()
+            assert release.wait(5)
+        elif message == "second":
+            second_entered.set()
+        return "reply:" + message
+
+    agent._session_lock = session_lock
+    agent._llm = llm
+    agent._parse = lambda raw, **kwargs: [("text", raw)]
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        first = pool.submit(agent.turn, "same", "first")
+        try:
+            assert entered.wait(5)
+            second = pool.submit(agent.turn, "same", "second")
+            assert queued.wait(5)
+            other = pool.submit(agent.turn, "other", "independent")
+            assert other.result(5) == "reply:independent"
+            assert not second_entered.wait(0.05)
+        finally:
+            release.set()
+        assert first.result(5) == "reply:first"
+        assert second.result(5) == "reply:second"
+    saved = SessionStore(tmp_path / "sessions")
+    assert payloads["second"] == [
+        {"role": "user", "content": "first"},
+        {"role": "assistant", "content": [{"type": "text", "text": "reply:first"}]},
+        {"role": "user", "content": "second"}]
+    assert saved.load("same") == payloads["second"] + [
+        {"role": "assistant", "content": [{"type": "text", "text": "reply:second"}]}]
+    assert saved.load("other") == [
+        {"role": "user", "content": "independent"},
+        {"role": "assistant", "content": [{"type": "text", "text": "reply:independent"}]}]
+
+
+def test_m7_session_paths_are_isolated_and_cannot_traverse(tmp_path):
+    import json
+    from agent import SessionStore
+
+    agent = _session_agent(tmp_path)
+    sessions = ["../escape", str(tmp_path / "absolute"), "a/../../escape", "a\\b", "", "雪"]
+    sandboxes = []
+    for session in sessions:
+        agent._llm = lambda payload, **kwargs: payload["messages"][-1]["content"]
+        agent._parse = lambda raw, **kwargs: [("text", raw)]
+        assert agent.turn(session, "message:" + session) == "message:" + session
+        sandbox = agent.sandbox_for(session)
+        assert sandbox.parent == tmp_path / "sandboxes"
+        (sandbox / "note").write_text(session)
+        sandboxes.append(sandbox)
+    assert len(set(sandboxes)) == len(sessions)
+    files = list((tmp_path / "sessions").iterdir())
+    assert len(files) == len(sessions)
+    assert all(path.is_file() and path.suffix == ".kv" for path in files)
+    assert {json.loads(path.read_text())[0]["content"] for path in files} == {
+        "message:" + session for session in sessions}
+    restarted = SessionStore(tmp_path / "sessions")
+    for session, sandbox in zip(sessions, sandboxes):
+        assert restarted.load(session)[0]["content"] == "message:" + session
+        assert (sandbox / "note").read_text() == session
+    assert {path.name for path in tmp_path.iterdir()} == {"sessions", "sandboxes", "audit"}
+
+
+@pytest.mark.parametrize("failure", ["provider", "step_cap", "abort", "progress"])
+def test_m7_partial_turn_is_durable_after_failure(tmp_path, failure):
+    from agent import SessionStore, TurnAbandoned
+
+    agent = _session_agent(tmp_path, max_steps=1 if failure == "step_cap" else 3)
+    calls = []
+
+    def llm(payload, **kwargs):
+        calls.append(payload)
+        if len(calls) > 1:
+            raise RuntimeError("provider failed")
+        return "tool"
+
+    agent._llm = llm
+    agent._parse = lambda raw, **kwargs: [("tool_use", "t1", "read_file", {"path": "../escape\n"})]
+
+    def progress(event):
+        raise BrokenPipeError("disconnected")
+
+    error = TurnAbandoned if failure in ("abort", "progress") else RuntimeError
+    message = {"provider": "provider failed", "step_cap": "no final answer after 1 steps",
+               "abort": "caller disconnected", "progress": "progress stream failed"}[failure]
+    with pytest.raises(error, match=message):
+        agent.turn_with_usage("session", "retain this correction",
+                              abort=(lambda: bool(calls)) if failure == "abort" else None,
+                              progress=progress if failure == "progress" else None)
+    assert len(calls) == (2 if failure == "provider" else 1)
+    saved = SessionStore(tmp_path / "sessions").load("session")
+    assert len(saved) == 3
+    assert saved[0] == {"role": "user", "content": "retain this correction"}
+    assert saved[1]["content"][0] == {
+        "type": "tool_use", "id": "t1", "name": "read_file", "input": {"path": "../escape\n"}}
+    result = saved[2]["content"][0]
+    assert result["type"] == "tool_result" and result["tool_use_id"] == "t1"
+    assert result["is_error"] is True
+    assert "control character" in result["content"]
+    assert not (tmp_path / "sandboxes" / "escape").exists()
+
+
+def test_m7_session_lock_and_persistence_structure():
     """Pin the M7 host bug classes:
     - turns serialize per session (the lost-update race fix),
     - session ids are HASHED into the kv filename, the audit filename and

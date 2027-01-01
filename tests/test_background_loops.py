@@ -855,7 +855,7 @@ def _run_product(tmp_path, monkeypatch, during):
         is_healthy = True
         _proc = SimpleNamespace(pid=os.getpid(), kill=lambda: None)
 
-        def initialize(self, timeout_s=None):
+        def initialize(self, timeout_s=None, *, deadline_monotonic=None, watchdog_deadline_monotonic=None):
             return {}
 
         def close(self):

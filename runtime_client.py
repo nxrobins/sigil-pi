@@ -86,15 +86,23 @@ _READ_CHUNK = 64 * 1024
 STDERR_LINE_CHARS = 4096
 
 
+def _turn_deadline(started, timeout_s, deadline_monotonic):
+    """Convert a relative budget once. An inherited deadline can only shorten it."""
+    if timeout_s is None:
+        return deadline_monotonic
+    relative = started + timeout_s
+    return relative if deadline_monotonic is None else min(relative, deadline_monotonic)
+
+
 class ProductionSigilMCP:
     def __init__(self, proc, stderr_log, reader_thread, timeout_s=90.0, *,
-                 max_response_bytes=MAX_RESPONSE_BYTES, clock=time.monotonic):
+                 max_response_bytes=MAX_RESPONSE_BYTES, clock=None):
         self._proc = proc
         self._stderr_log = stderr_log
         self._reader = reader_thread
         self._timeout_s = timeout_s
         self._max_response_bytes = max_response_bytes
-        self._clock = clock
+        self._clock = clock or time.monotonic
         # Bytes read past the end of the last frame: the start of the next,
         # exactly as readline() kept them.
         self._unread = bytearray()
@@ -118,7 +126,7 @@ class ProductionSigilMCP:
         # need from the environment (a library path, its own SIGIL_* knobs)
         # is passed through.
         child_env = {name: value for name, value in os.environ.items()
-                     if not name.startswith(("PI_", "ANTHROPIC_"))}
+                     if not name.startswith(("PI_", "ANTHROPIC_", "TYPESAFE_"))}
         # The product never permits benchmark/development execution to bypass
         # the forge certificate gate, even if its parent environment does.
         child_env.pop("SIGIL_ALLOW_UNVERIFIED_CERT", None)
@@ -188,21 +196,24 @@ class ProductionSigilMCP:
             self._proc.kill()
             self._proc.wait(timeout=2)
 
-    def _request(self, method, params=None, timeout_s=None):
+    def _request(self, method, params=None, timeout_s=None, *, deadline_monotonic=None,
+                 watchdog_deadline_monotonic=None):
         if self._closed:
             raise RuntimeClientError("MCP client is closed")
+        started = self._clock()
+        caller = _turn_deadline(started, timeout_s, deadline_monotonic)
+        watchdog = started + self._timeout_s
+        if watchdog_deadline_monotonic is not None:
+            watchdog = min(watchdog, watchdog_deadline_monotonic)
+        budget_expired = caller is not None and caller <= watchdog
+        deadline = caller if budget_expired else watchdog
+        timeout = deadline - started
         request_id = self._next_id
         self._next_id += 1
         request = {"jsonrpc": "2.0", "id": request_id, "method": method,
                    "params": params if params is not None else {}}
         frame = (json.dumps(request, separators=(",", ":")) + "\n").encode("utf-8")
 
-        timeout = self._timeout_s if timeout_s is None else min(self._timeout_s, timeout_s)
-        # WHOSE deadline this is. The caller's remaining turn budget winning the
-        # min() is the hard turn deadline working as documented; the base
-        # watchdog winning it is a compiler that stopped answering. Only the
-        # second is evidence about runtime health — see RuntimeClientTimeout.
-        budget_expired = timeout_s is not None and timeout_s <= self._timeout_s
         if timeout <= 0:
             self._abandon()
             raise RuntimeClientTimeout(f"sigil-mcp deadline elapsed before {method}",
@@ -212,7 +223,6 @@ class ProductionSigilMCP:
         # the response alone is what F-11 found: a compiler that wrote half a
         # frame and stalled held the caller for as long as it liked, and was
         # never killed.
-        deadline = self._clock() + timeout
         response_line = None
         if self._send(frame, deadline):
             response_line = self._receive(deadline)
@@ -231,7 +241,12 @@ class ProductionSigilMCP:
             response = json.loads(response_line)
         except json.JSONDecodeError as e:
             raise RuntimeClientError("sigil-mcp returned malformed JSON") from e
-        if response.get("jsonrpc") != "2.0" or response.get("id") != request_id:
+        if self._clock() >= deadline:
+            self._abandon()
+            raise RuntimeClientTimeout(f"sigil-mcp deadline elapsed decoding {method}",
+                                       budget_expired=budget_expired)
+        if (not isinstance(response, dict) or response.get("jsonrpc") != "2.0"
+                or type(response.get("id")) is not int or response["id"] != request_id):
             raise RuntimeClientError("sigil-mcp returned a mismatched response")
         if "error" in response:
             raise RuntimeProtocolError("sigil-mcp returned a protocol error")
@@ -254,6 +269,8 @@ class ProductionSigilMCP:
                 return False
             try:
                 unsent = unsent[os.write(fd, unsent):]
+            except BlockingIOError:
+                continue
             except OSError as e:
                 raise RuntimeClientError("failed to write to sigil-mcp") from e
         return True
@@ -278,7 +295,10 @@ class ProductionSigilMCP:
                     f"sigil-mcp response exceeds {self._max_response_bytes} bytes")
             if not self._wait(fd, deadline):
                 return None
-            chunk = os.read(fd, min(_READ_CHUNK, self._max_response_bytes + 1 - scanned))
+            try:
+                chunk = os.read(fd, min(_READ_CHUNK, self._max_response_bytes + 1 - scanned))
+            except BlockingIOError:
+                continue
             if not chunk:
                 end = scanned
                 break
@@ -298,7 +318,7 @@ class ProductionSigilMCP:
         # client sockets gets there. Rounded up, so a wait never ends early.
         waiter = select.poll()
         waiter.register(fd, select.POLLOUT if write else select.POLLIN)
-        return bool(waiter.poll(math.ceil(remaining * 1000)))
+        return bool(waiter.poll(math.ceil(remaining * 1000))) and self._clock() < deadline
 
     def _abandon(self):
         """Kill the compiler mid-exchange, reap it, and retire this connection.
@@ -315,9 +335,10 @@ class ProductionSigilMCP:
             pass
         self._closed = True
 
-    def _tool(self, name, arguments, timeout_s=None):
+    def _tool(self, name, arguments, *, deadline_monotonic=None):
         result = self._request(
-            "tools/call", {"name": name, "arguments": arguments}, timeout_s=timeout_s)
+            "tools/call", {"name": name, "arguments": arguments},
+            deadline_monotonic=deadline_monotonic)
         try:
             text = result["content"][0]["text"]
             return json.loads(text)
@@ -325,14 +346,18 @@ class ProductionSigilMCP:
             raise RuntimeProtocolError(
                 f"sigil-mcp returned an invalid {name} result") from e
 
-    def initialize(self, timeout_s=None):
+    def initialize(self, timeout_s=None, *, deadline_monotonic=None,
+                   watchdog_deadline_monotonic=None):
         # Bounded like any other request: a compiler that accepts a connection
         # and then never completes the handshake must not hold a caller past
         # its turn budget.
-        return self._request("initialize", {}, timeout_s=timeout_s)
+        return self._request("initialize", {}, timeout_s=timeout_s,
+                             deadline_monotonic=deadline_monotonic,
+                             watchdog_deadline_monotonic=watchdog_deadline_monotonic)
 
-    def forge(self, source, *, input="", fuel=100_000, grants=None, timeout_s=None):
-        deadline = None if timeout_s is None else time.monotonic() + timeout_s
+    def forge(self, source, *, input="", fuel=100_000, grants=None, timeout_s=None,
+              deadline_monotonic=None):
+        deadline = _turn_deadline(self._clock(), timeout_s, deadline_monotonic)
         arguments = {"source": source, "input": input, "fuel": fuel,
                      "host_profile": HOST_PROFILE}
         if grants is not None:
@@ -341,7 +366,7 @@ class ProductionSigilMCP:
                 if type(ms) is not int or not 1 <= ms <= 60_000:
                     raise ValueError("http_timeout_ms must be an integer in 1..60000")
                 if not getattr(self, "_http_budget_supported", False):
-                    result = self._request("tools/list", timeout_s=timeout_s)
+                    result = self._request("tools/list", deadline_monotonic=deadline)
                     matches = [t for t in result.get("tools", []) if t.get("name") == "sigil_forge"]
                     forge = matches[0] if len(matches) == 1 else {}
                     schema = forge.get("inputSchema", {}).get("properties", {}).get("grants", {})
@@ -353,8 +378,7 @@ class ProductionSigilMCP:
                         raise RuntimeClientError("SIGIL lacks bounded HTTP timing; rebuild the pinned runtime")
                     self._http_budget_supported = True
             arguments["grants"] = grants
-        remaining = None if deadline is None else deadline - time.monotonic()
-        return self._tool("sigil_forge", arguments, timeout_s=remaining)
+        return self._tool("sigil_forge", arguments, deadline_monotonic=deadline)
 
 
 class RuntimePool:
@@ -406,8 +430,9 @@ class RuntimePool:
     def _choose(self, kwargs, *, parsing=False):
         return next((lane for lane in self._idle if lane.is_healthy), None)
 
-    def forge(self, source, *, timeout_s=None, on_checkout=None, parsing=False, **kwargs):
-        deadline = None if timeout_s is None else time.monotonic() + timeout_s
+    def forge(self, source, *, timeout_s=None, deadline_monotonic=None,
+              on_checkout=None, parsing=False, **kwargs):
+        deadline = _turn_deadline(time.monotonic(), timeout_s, deadline_monotonic)
         with self._changed:
             while True:
                 if self._closed:
@@ -427,7 +452,7 @@ class RuntimePool:
         try:
             if on_checkout is not None:
                 on_checkout()
-            return available.forge(source, timeout_s=left, **kwargs)
+            return available.forge(source, deadline_monotonic=deadline, **kwargs)
         finally:
             with self._changed:
                 self._idle.append(available)
@@ -573,15 +598,23 @@ class SupervisedRuntime:
 
     # ── forging ─────────────────────────────────────────────────────────
 
-    def forge(self, source, *, input="", fuel=100_000, grants=None, timeout_s=None):
-        with self._lock:
+    def forge(self, source, *, input="", fuel=100_000, grants=None, timeout_s=None,
+              deadline_monotonic=None):
+        deadline = _turn_deadline(self._clock(), timeout_s, deadline_monotonic)
+        remaining = self._residue(deadline)
+        acquired = self._lock.acquire() if deadline is None else (
+            remaining > 0 and self._lock.acquire(timeout=remaining))
+        if not acquired:
+            raise RuntimeClientTimeout("turn deadline exceeded waiting for runtime", budget_expired=True)
+        try:
             if self._closed:
                 raise RuntimeClientError("MCP client is closed")
-            deadline = None if timeout_s is None else self._clock() + timeout_s
             if self._client is None:
                 self._start_generation(deadline)
             residue = self._residue(deadline)
-            limits = {} if deadline is None else {"timeout_s": residue}
+            if residue <= 0:
+                raise RuntimeClientTimeout("turn deadline exceeded before forge", budget_expired=True)
+            limits = {} if deadline is None else {"deadline_monotonic": deadline}
             try:
                 result = self._client.forge(source, input=input, fuel=fuel,
                                             grants=grants, **limits)
@@ -593,6 +626,8 @@ class SupervisedRuntime:
                 self._retire(error)
                 raise
             return result
+        finally:
+            self._lock.release()
 
     # ── internals (all called under the lock) ───────────────────────────
 
@@ -609,13 +644,16 @@ class SupervisedRuntime:
             raise RuntimeClientTimeout(
                 "turn budget too small to start a replacement compiler",
                 budget_expired=True)
+        watchdog_deadline = self._clock() + self._handshake_timeout_s
         client = self._spawn()
         try:
-            client.initialize(
-                timeout_s=min(self._residue(deadline), self._handshake_timeout_s))
-        except Exception:
+            client.initialize(deadline_monotonic=deadline,
+                              watchdog_deadline_monotonic=watchdog_deadline)
+        except Exception as error:
             self._dispose(client)
-            self._mark_unhealthy()
+            if not (deadline is not None and self._residue(deadline) <= 0
+                    and isinstance(error, RuntimeClientTimeout) and error.budget_expired):
+                self._mark_unhealthy()
             raise
         # Installed BEFORE the residue check below: a compiler this caller paid
         # for outlives it. Killing it because its sponsor ran out of budget
