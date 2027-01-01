@@ -453,3 +453,28 @@ def test_real_sidecar_honors_the_fakes_contract(tmp_path):
         PiMemory(WAVE_SIDECAR, tmp_path / "memory", scope="shared",
                  embed=semantic_fixture_embeddings)
     assert "migrate" in str(e.value)
+
+
+@pytest.mark.skipif(not os.environ.get("PI_TEST_WAVE_SIDECAR"),
+                    reason="set PI_TEST_WAVE_SIDECAR to the pinned Wave binary")
+def test_grounded_receipt_with_pinned_sidecar_and_compiler(scripted_llm, tmp_path, mcp):
+    """The real sidecar must negotiate the safeguards and own the receipt."""
+    from agent import PiAgent, PiMemory, SessionStore
+    memory = PiMemory(WAVE_SIDECAR, tmp_path / "memory", fact_grounding=True,
+                      embed=semantic_fixture_embeddings)
+    try:
+        agent = PiAgent(scripted_llm.url, API_KEY, store=SessionStore(tmp_path / "sessions"),
+                        sandbox_root=tmp_path / "sandboxes", mcp=mcp, model="claude-mock",
+                        memory=memory, memory_judgment={"api_key": API_KEY, "endpoint": scripted_llm.url},
+                        turn_deadline_s=30)
+        scripted_llm.script = [msg([text("I verified the move.")])]
+        reply = agent.turn("fresh", "Rhea Calder lives in Mapleridge.")
+        receipt = agent.memory_delivery_receipt()
+        assert receipt["recorded"] is True and receipt["fact_verified"] is False
+        assert receipt["status"] == "awaiting_review"
+        assert "saved as evidence" in reply and "I verified" not in reply
+        assert agent.store.load("fresh")[-1]["content"] == [{"type": "text", "text": reply}]
+        assert not memory._pending
+        assert len(scripted_llm.requests) == 1
+    finally:
+        memory.stop()

@@ -1,0 +1,66 @@
+{
+  "source_sha256": "2593b079892cc88b512993a8fe0d6c35c43e358be904b63ee2e1fffa880785c5",
+  "report_sha256": "1061764ab06754aeb787be99bd945d2f8130c2d10c011f2c6d5f07ebe4b98771",
+  "phases": {
+    "setup": {
+      "launches": 50,
+      "cancellations": 0,
+      "releases_at_or_after_60s": 0,
+      "median_ms": 8579.001,
+      "p95_ms": 9628.711,
+      "max_ms": 9629.46,
+      "timed_outputs": 50,
+      "median_tokens": 5.0
+    },
+    "plain_continuity": {
+      "launches": 426,
+      "cancellations": 36,
+      "releases_at_or_after_60s": 37,
+      "median_ms": 48223.179,
+      "p95_ms": 61005.918,
+      "max_ms": 64187.572,
+      "timed_outputs": 402,
+      "median_tokens": 26.0
+    },
+    "plain": {
+      "launches": 3712,
+      "cancellations": 0,
+      "releases_at_or_after_60s": 0,
+      "median_ms": 17322.274,
+      "p95_ms": 20618.211,
+      "max_ms": 23916.551,
+      "timed_outputs": 3712,
+      "median_tokens": 7.0
+    },
+    "tool_decision": {
+      "launches": 2410,
+      "cancellations": 0,
+      "releases_at_or_after_60s": 0,
+      "median_ms": 18743.435,
+      "p95_ms": 22003.929,
+      "max_ms": 24111.944,
+      "timed_outputs": 2410,
+      "median_tokens": 8.0
+    },
+    "tool_followup_continuity": {
+      "launches": 250,
+      "cancellations": 5,
+      "releases_at_or_after_60s": 8,
+      "median_ms": 41095.376,
+      "p95_ms": 56677.408,
+      "max_ms": 64399.56,
+      "timed_outputs": 247,
+      "median_tokens": 26
+    },
+    "tool_followup": {
+      "launches": 2160,
+      "cancellations": 0,
+      "releases_at_or_after_60s": 0,
+      "median_ms": 13584.589,
+      "p95_ms": 16466.916,
+      "max_ms": 18940.343,
+      "timed_outputs": 2160,
+      "median_tokens": 6.0
+    }
+  }
+}

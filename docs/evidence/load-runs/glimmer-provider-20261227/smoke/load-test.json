@@ -1,0 +1,2674 @@
+{
+  "actual_wall_seconds": 625.099,
+  "artifact": {
+    "sha256": "079ccfd8d5e4b107334b85d8109f80c06f120c1bb32235ff0eccef727536ad5d",
+    "version": "0.5.0"
+  },
+  "bounds": {
+    "audit_growth_bytes": 536870912,
+    "fd_growth": 256,
+    "memory_growth_bytes": 536870912,
+    "minimum_disk_free_ratio": 0.2,
+    "state_growth_bytes": 10737418240,
+    "thread_growth": 64
+  },
+  "clients": {
+    "records": [
+      {
+        "alive_at_deadline": true,
+        "client": 0,
+        "profile": "single_step",
+        "requests": 6,
+        "stopped_by": "deadline",
+        "successes": 2
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 1,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 2,
+        "profile": "single_step",
+        "requests": 6,
+        "stopped_by": "deadline",
+        "successes": 6
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 3,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 4,
+        "profile": "single_step",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 5,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 6,
+        "profile": "single_step",
+        "requests": 7,
+        "stopped_by": "deadline",
+        "successes": 5
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 7,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 8,
+        "profile": "single_step",
+        "requests": 7,
+        "stopped_by": "deadline",
+        "successes": 6
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 9,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 10,
+        "profile": "single_step",
+        "requests": 6,
+        "stopped_by": "deadline",
+        "successes": 5
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 11,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 12,
+        "profile": "single_step",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 13,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 14,
+        "profile": "single_step",
+        "requests": 6,
+        "stopped_by": "deadline",
+        "successes": 5
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 15,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 16,
+        "profile": "single_step",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 17,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 18,
+        "profile": "single_step",
+        "requests": 6,
+        "stopped_by": "deadline",
+        "successes": 6
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 19,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 20,
+        "profile": "single_step",
+        "requests": 6,
+        "stopped_by": "deadline",
+        "successes": 4
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 21,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 22,
+        "profile": "single_step",
+        "requests": 6,
+        "stopped_by": "deadline",
+        "successes": 6
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 23,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 24,
+        "profile": "single_step",
+        "requests": 6,
+        "stopped_by": "deadline",
+        "successes": 4
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 25,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 26,
+        "profile": "single_step",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 27,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 28,
+        "profile": "single_step",
+        "requests": 6,
+        "stopped_by": "deadline",
+        "successes": 3
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 29,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 30,
+        "profile": "single_step",
+        "requests": 7,
+        "stopped_by": "deadline",
+        "successes": 6
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 31,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 32,
+        "profile": "single_step",
+        "requests": 6,
+        "stopped_by": "deadline",
+        "successes": 6
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 33,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 34,
+        "profile": "single_step",
+        "requests": 6,
+        "stopped_by": "deadline",
+        "successes": 4
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 35,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 36,
+        "profile": "single_step",
+        "requests": 6,
+        "stopped_by": "deadline",
+        "successes": 5
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 37,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 38,
+        "profile": "single_step",
+        "requests": 6,
+        "stopped_by": "deadline",
+        "successes": 5
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 39,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 40,
+        "profile": "single_step",
+        "requests": 7,
+        "stopped_by": "deadline",
+        "successes": 5
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 41,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 42,
+        "profile": "single_step",
+        "requests": 6,
+        "stopped_by": "deadline",
+        "successes": 2
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 43,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 44,
+        "profile": "single_step",
+        "requests": 6,
+        "stopped_by": "deadline",
+        "successes": 3
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 45,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 46,
+        "profile": "single_step",
+        "requests": 6,
+        "stopped_by": "deadline",
+        "successes": 5
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 47,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 48,
+        "profile": "single_step",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      },
+      {
+        "alive_at_deadline": true,
+        "client": 49,
+        "profile": "tool_using",
+        "requests": 5,
+        "stopped_by": "deadline",
+        "successes": 0
+      }
+    ],
+    "request_floor": 4
+  },
+  "evaluation": {
+    "clients": {
+      "alive_at_deadline": 50,
+      "fewest_successes": 0,
+      "offered": 50
+    },
+    "compiler_replacements": {
+      "first": 0,
+      "last": 0,
+      "rise": 0
+    },
+    "failures": [
+      "25 session setup requests failed",
+      "request error rate 0.660584 is not below 0.005",
+      "worst profile queue p95 is not below 2000 ms",
+      "single_step has 5 continuity_failures",
+      "tool_using has 48 tool_contract_violations",
+      "tool_using has 25 continuity_failures",
+      "34 of 50 load clients completed fewer than 4 successful requests: client 0 (2), client 1 (0), client 3 (0), client 4 (0), client 5 (0), client 7 (0), client 9 (0), client 11 (0), client 12 (0), client 13 (0) and 24 more"
+    ],
+    "passed": false,
+    "request_error_rate": 0.6605839416058394,
+    "resources": {
+      "audit_growth_bytes": 776557,
+      "fd_growth": 105,
+      "memory_growth_bytes": 6877184,
+      "minimum_disk_free_ratio": 0.706450533968855,
+      "state_growth_bytes": 842633,
+      "thread_growth": 50
+    },
+    "worst_profile_queue_p95_ms": 119896
+  },
+  "forecast": {
+    "approved_by": null,
+    "peak_concurrent_turns": 25
+  },
+  "generated_at": "2026-12-27T08:26:42.264655+00:00",
+  "metrics_sample_failures": 0,
+  "percentile_method": "nearest-rank, latencies rounded to 1 ms",
+  "planned_duration_seconds": 540,
+  "profiles": {
+    "single_step": {
+      "continuity_checks": 25,
+      "continuity_failures": 5,
+      "failure_classes": {
+        "agent_failure": 22,
+        "turn_deadline_exceeded": 34
+      },
+      "incomplete_telemetry": 0,
+      "isolation_violations": 0,
+      "latency": {
+        "p50_ms": 119072,
+        "p95_ms": 120030,
+        "p99_ms": 120472,
+        "samples": 149
+      },
+      "queue_wait": {
+        "p50_ms": 114585,
+        "p95_ms": 119854,
+        "p99_ms": 119894,
+        "samples": 149
+      },
+      "requests": 149,
+      "retries_total": 0,
+      "statuses": {
+        "200": 93,
+        "502": 22,
+        "504": 34
+      },
+      "successes": 93,
+      "tool_calls_total": 0,
+      "tool_contract_violations": 0
+    },
+    "tool_using": {
+      "continuity_checks": 25,
+      "continuity_failures": 25,
+      "failure_classes": {
+        "agent_failure": 29,
+        "turn_deadline_exceeded": 96
+      },
+      "incomplete_telemetry": 0,
+      "isolation_violations": 0,
+      "latency": {
+        "p50_ms": 120016,
+        "p95_ms": 120129,
+        "p99_ms": 120256,
+        "samples": 125
+      },
+      "queue_wait": {
+        "p50_ms": 94213,
+        "p95_ms": 119896,
+        "p99_ms": 119954,
+        "samples": 125
+      },
+      "requests": 125,
+      "retries_total": 0,
+      "statuses": {
+        "502": 29,
+        "504": 96
+      },
+      "successes": 0,
+      "tool_calls_total": 77,
+      "tool_contract_violations": 48
+    }
+  },
+  "qualification_eligible": false,
+  "qualification_prerequisite_notes": [
+    "duration is below the required 3600 seconds",
+    "forecast approval identity is missing"
+  ],
+  "request_timeout_seconds": 135,
+  "resource_samples": [
+    {
+      "elapsed_seconds": 0.0,
+      "resources": {
+        "audit_storage_bytes": 110525,
+        "compiler_open_fd_count": 48,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 529547264,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300527616,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 75272192,
+        "open_fd_count": 24,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 214525,
+        "thread_count": 14
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 5.017,
+      "resources": {
+        "audit_storage_bytes": 173425,
+        "compiler_open_fd_count": 67,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530989056,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300527616,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 76058624,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 277425,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 10.031,
+      "resources": {
+        "audit_storage_bytes": 173425,
+        "compiler_open_fd_count": 67,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530989056,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300527616,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 76058624,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 277425,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 15.032,
+      "resources": {
+        "audit_storage_bytes": 173425,
+        "compiler_open_fd_count": 67,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530989056,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300527616,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 76058624,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 277425,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 20.024,
+      "resources": {
+        "audit_storage_bytes": 173425,
+        "compiler_open_fd_count": 67,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530989056,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300523520,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 76058624,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 277425,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 25.034,
+      "resources": {
+        "audit_storage_bytes": 175933,
+        "compiler_open_fd_count": 66,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530345984,
+        "compiler_thread_count": 117,
+        "disk_free_bytes": 1528300470272,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 76058624,
+        "open_fd_count": 129,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 320973,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 30.022,
+      "resources": {
+        "audit_storage_bytes": 183477,
+        "compiler_open_fd_count": 67,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530472960,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300507136,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 76451840,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 288421,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 35.024,
+      "resources": {
+        "audit_storage_bytes": 183477,
+        "compiler_open_fd_count": 67,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530472960,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300507136,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 76451840,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 288421,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 40.026,
+      "resources": {
+        "audit_storage_bytes": 183477,
+        "compiler_open_fd_count": 67,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530472960,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300507136,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 76451840,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 288421,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 45.025,
+      "resources": {
+        "audit_storage_bytes": 185990,
+        "compiler_open_fd_count": 67,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530505728,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300503040,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 76451840,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 291170,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 50.025,
+      "resources": {
+        "audit_storage_bytes": 191016,
+        "compiler_open_fd_count": 67,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 529752064,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300490752,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 76648448,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 296668,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 55.023,
+      "resources": {
+        "audit_storage_bytes": 212082,
+        "compiler_open_fd_count": 68,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530268160,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300457984,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 76845056,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 318206,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 60.033,
+      "resources": {
+        "audit_storage_bytes": 228117,
+        "compiler_open_fd_count": 68,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530202624,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300437504,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 77041664,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 334241,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 65.026,
+      "resources": {
+        "audit_storage_bytes": 230026,
+        "compiler_open_fd_count": 67,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530223104,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300433408,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 77041664,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 336295,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 70.026,
+      "resources": {
+        "audit_storage_bytes": 230026,
+        "compiler_open_fd_count": 67,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530223104,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300433408,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 77238272,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 336295,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 75.027,
+      "resources": {
+        "audit_storage_bytes": 230026,
+        "compiler_open_fd_count": 67,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530223104,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300433408,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 77238272,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 336295,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 80.031,
+      "resources": {
+        "audit_storage_bytes": 243981,
+        "compiler_open_fd_count": 63,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530309120,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300412928,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 77238272,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 350958,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 85.024,
+      "resources": {
+        "audit_storage_bytes": 249701,
+        "compiler_open_fd_count": 63,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530378752,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300404736,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 77238272,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 356914,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 90.023,
+      "resources": {
+        "audit_storage_bytes": 252214,
+        "compiler_open_fd_count": 63,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530411520,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300396544,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 77238272,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 359663,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 95.026,
+      "resources": {
+        "audit_storage_bytes": 254727,
+        "compiler_open_fd_count": 63,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530444288,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300392448,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 77426688,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 362412,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 100.024,
+      "resources": {
+        "audit_storage_bytes": 268682,
+        "compiler_open_fd_count": 63,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530612224,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300367872,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 77623296,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 377075,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 105.025,
+      "resources": {
+        "audit_storage_bytes": 283331,
+        "compiler_open_fd_count": 63,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530026496,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300347392,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 77623296,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 392196,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 110.023,
+      "resources": {
+        "audit_storage_bytes": 286538,
+        "compiler_open_fd_count": 63,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530059264,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300343296,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 77623296,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 395403,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 115.013,
+      "resources": {
+        "audit_storage_bytes": 287795,
+        "compiler_open_fd_count": 64,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530100224,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300343296,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 77848576,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 396816,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 120.026,
+      "resources": {
+        "audit_storage_bytes": 296610,
+        "compiler_open_fd_count": 63,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530194432,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300322816,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 77848576,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 406099,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 125.024,
+      "resources": {
+        "audit_storage_bytes": 343317,
+        "compiler_open_fd_count": 59,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530833408,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300208128,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 79028224,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 468037,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 130.024,
+      "resources": {
+        "audit_storage_bytes": 345835,
+        "compiler_open_fd_count": 59,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530866176,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300204032,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 79028224,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 470711,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 135.033,
+      "resources": {
+        "audit_storage_bytes": 365975,
+        "compiler_open_fd_count": 59,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 531140608,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300167168,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 79421440,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 492099,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 140.027,
+      "resources": {
+        "audit_storage_bytes": 368492,
+        "compiler_open_fd_count": 59,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 531177472,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300163072,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 79421440,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 494772,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 145.011,
+      "resources": {
+        "audit_storage_bytes": 378561,
+        "compiler_open_fd_count": 59,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 531087360,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300146688,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 79421440,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 505465,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 150.019,
+      "resources": {
+        "audit_storage_bytes": 391150,
+        "compiler_open_fd_count": 60,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530747392,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300138496,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 79618048,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 518834,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 155.025,
+      "resources": {
+        "audit_storage_bytes": 391150,
+        "compiler_open_fd_count": 60,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530747392,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300138496,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 79618048,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 518834,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 160.03,
+      "resources": {
+        "audit_storage_bytes": 391150,
+        "compiler_open_fd_count": 60,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530747392,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300138496,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 79618048,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 518834,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 165.026,
+      "resources": {
+        "audit_storage_bytes": 391150,
+        "compiler_open_fd_count": 60,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530747392,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300138496,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 79618048,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 518834,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 170.022,
+      "resources": {
+        "audit_storage_bytes": 391150,
+        "compiler_open_fd_count": 60,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530747392,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300134400,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 79618048,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 518834,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 175.022,
+      "resources": {
+        "audit_storage_bytes": 391150,
+        "compiler_open_fd_count": 60,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530747392,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300134400,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 80011264,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 518834,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 180.033,
+      "resources": {
+        "audit_storage_bytes": 394359,
+        "compiler_open_fd_count": 60,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530649088,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300130304,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 80011264,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 522043,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 185.025,
+      "resources": {
+        "audit_storage_bytes": 395620,
+        "compiler_open_fd_count": 60,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530665472,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300130304,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 80011264,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 523753,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 190.026,
+      "resources": {
+        "audit_storage_bytes": 395620,
+        "compiler_open_fd_count": 60,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530665472,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300130304,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 80011264,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 523753,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 195.023,
+      "resources": {
+        "audit_storage_bytes": 398835,
+        "compiler_open_fd_count": 60,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530698240,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300130304,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 80011264,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 526968,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 200.02,
+      "resources": {
+        "audit_storage_bytes": 398835,
+        "compiler_open_fd_count": 60,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530698240,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300126208,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 80011264,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 526968,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 205.019,
+      "resources": {
+        "audit_storage_bytes": 410394,
+        "compiler_open_fd_count": 60,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530944000,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300122112,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 80011264,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 538633,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 210.022,
+      "resources": {
+        "audit_storage_bytes": 423178,
+        "compiler_open_fd_count": 62,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530989056,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300113920,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 80404480,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 551947,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 215.028,
+      "resources": {
+        "audit_storage_bytes": 423178,
+        "compiler_open_fd_count": 57,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530989056,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300113920,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 80404480,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 551947,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 220.019,
+      "resources": {
+        "audit_storage_bytes": 423178,
+        "compiler_open_fd_count": 57,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530989056,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300113920,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 80404480,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 551947,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 225.02,
+      "resources": {
+        "audit_storage_bytes": 423178,
+        "compiler_open_fd_count": 57,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530989056,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300113920,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 80404480,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 551947,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 230.027,
+      "resources": {
+        "audit_storage_bytes": 423178,
+        "compiler_open_fd_count": 57,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 530989056,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300113920,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 80404480,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 551947,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 235.025,
+      "resources": {
+        "audit_storage_bytes": 426392,
+        "compiler_open_fd_count": 57,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 531156992,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300113920,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 80404480,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 555161,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 240.035,
+      "resources": {
+        "audit_storage_bytes": 426392,
+        "compiler_open_fd_count": 57,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 531156992,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300109824,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 80404480,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 555161,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 245.021,
+      "resources": {
+        "audit_storage_bytes": 468112,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 531488768,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300064768,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 80994304,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 601333,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 250.025,
+      "resources": {
+        "audit_storage_bytes": 478182,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 531628032,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300060672,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81190912,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 612027,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 255.02,
+      "resources": {
+        "audit_storage_bytes": 490140,
+        "compiler_open_fd_count": 53,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 531816448,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300060672,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81190912,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 624690,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 260.026,
+      "resources": {
+        "audit_storage_bytes": 497065,
+        "compiler_open_fd_count": 53,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532054016,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300060672,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 632008,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 265.022,
+      "resources": {
+        "audit_storage_bytes": 504618,
+        "compiler_open_fd_count": 54,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532176896,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300052480,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 640029,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 270.02,
+      "resources": {
+        "audit_storage_bytes": 512201,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532127744,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300040192,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 647936,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 275.021,
+      "resources": {
+        "audit_storage_bytes": 512201,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532127744,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300040192,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 647936,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 280.027,
+      "resources": {
+        "audit_storage_bytes": 512201,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532127744,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300040192,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 647936,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 285.028,
+      "resources": {
+        "audit_storage_bytes": 515414,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532160512,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300036096,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 651149,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 290.027,
+      "resources": {
+        "audit_storage_bytes": 518629,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532193280,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300027904,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 654364,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 295.026,
+      "resources": {
+        "audit_storage_bytes": 521844,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532234240,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300023808,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 657579,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 300.025,
+      "resources": {
+        "audit_storage_bytes": 521844,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532234240,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300019712,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 657579,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 305.029,
+      "resources": {
+        "audit_storage_bytes": 526320,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532283392,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300015616,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 662504,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 310.025,
+      "resources": {
+        "audit_storage_bytes": 529533,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532316160,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300011520,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 665717,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 315.022,
+      "resources": {
+        "audit_storage_bytes": 529533,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532316160,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300011520,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 665717,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 320.019,
+      "resources": {
+        "audit_storage_bytes": 535960,
+        "compiler_open_fd_count": 53,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532406272,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300007424,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 672144,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 325.02,
+      "resources": {
+        "audit_storage_bytes": 540434,
+        "compiler_open_fd_count": 53,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532459520,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300007424,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 677081,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 330.024,
+      "resources": {
+        "audit_storage_bytes": 549954,
+        "compiler_open_fd_count": 53,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532586496,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528300003328,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 688890,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 335.024,
+      "resources": {
+        "audit_storage_bytes": 556380,
+        "compiler_open_fd_count": 53,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532787200,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299999232,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 695316,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 340.027,
+      "resources": {
+        "audit_storage_bytes": 562806,
+        "compiler_open_fd_count": 54,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532885504,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299991040,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 701742,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 345.024,
+      "resources": {
+        "audit_storage_bytes": 562806,
+        "compiler_open_fd_count": 54,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532885504,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299991040,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 701742,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 350.027,
+      "resources": {
+        "audit_storage_bytes": 562806,
+        "compiler_open_fd_count": 54,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532885504,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299991040,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 701742,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 355.02,
+      "resources": {
+        "audit_storage_bytes": 562806,
+        "compiler_open_fd_count": 54,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 532885504,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299991040,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 701742,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 360.028,
+      "resources": {
+        "audit_storage_bytes": 566020,
+        "compiler_open_fd_count": 54,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 533053440,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299986944,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 704956,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 365.018,
+      "resources": {
+        "audit_storage_bytes": 609081,
+        "compiler_open_fd_count": 50,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 533397504,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299896832,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 752968,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 370.02,
+      "resources": {
+        "audit_storage_bytes": 621062,
+        "compiler_open_fd_count": 50,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 533569536,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299876352,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 765654,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 375.028,
+      "resources": {
+        "audit_storage_bytes": 627986,
+        "compiler_open_fd_count": 51,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 533966848,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299859968,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 772971,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 380.027,
+      "resources": {
+        "audit_storage_bytes": 637427,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 533852160,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299847680,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 782961,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 385.017,
+      "resources": {
+        "audit_storage_bytes": 646891,
+        "compiler_open_fd_count": 51,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 533970944,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299839488,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 792974,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 390.021,
+      "resources": {
+        "audit_storage_bytes": 651298,
+        "compiler_open_fd_count": 51,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534036480,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299839488,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 797618,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 395.023,
+      "resources": {
+        "audit_storage_bytes": 651298,
+        "compiler_open_fd_count": 51,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534036480,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299835392,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 797618,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 400.012,
+      "resources": {
+        "audit_storage_bytes": 654511,
+        "compiler_open_fd_count": 51,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534073344,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299827200,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 800831,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 405.03,
+      "resources": {
+        "audit_storage_bytes": 660937,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534159360,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299810816,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 807257,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 410.022,
+      "resources": {
+        "audit_storage_bytes": 660937,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534159360,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299810816,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 807257,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 415.027,
+      "resources": {
+        "audit_storage_bytes": 660937,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534159360,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299810816,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 807257,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 420.028,
+      "resources": {
+        "audit_storage_bytes": 660937,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534159360,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299810816,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 807257,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 425.028,
+      "resources": {
+        "audit_storage_bytes": 668624,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534249472,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299794432,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 815393,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 430.029,
+      "resources": {
+        "audit_storage_bytes": 675054,
+        "compiler_open_fd_count": 53,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534335488,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299782144,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 821823,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 435.02,
+      "resources": {
+        "audit_storage_bytes": 678267,
+        "compiler_open_fd_count": 53,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534368256,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299782144,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 825036,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 440.026,
+      "resources": {
+        "audit_storage_bytes": 681480,
+        "compiler_open_fd_count": 53,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534401024,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299782144,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81387520,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 828249,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 445.022,
+      "resources": {
+        "audit_storage_bytes": 692380,
+        "compiler_open_fd_count": 54,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534548480,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299778048,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81567744,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 839598,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 450.027,
+      "resources": {
+        "audit_storage_bytes": 698685,
+        "compiler_open_fd_count": 54,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534634496,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299765760,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81567744,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 848161,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 455.028,
+      "resources": {
+        "audit_storage_bytes": 701898,
+        "compiler_open_fd_count": 54,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534667264,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299765760,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81567744,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 851374,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 460.027,
+      "resources": {
+        "audit_storage_bytes": 701898,
+        "compiler_open_fd_count": 54,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534667264,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299765760,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81567744,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 851374,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 465.032,
+      "resources": {
+        "audit_storage_bytes": 701898,
+        "compiler_open_fd_count": 54,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534667264,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299765760,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81567744,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 851374,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 470.03,
+      "resources": {
+        "audit_storage_bytes": 705111,
+        "compiler_open_fd_count": 54,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534700032,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299753472,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81567744,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 854587,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 475.03,
+      "resources": {
+        "audit_storage_bytes": 711535,
+        "compiler_open_fd_count": 54,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534769664,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299745280,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81567744,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 861011,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 480.026,
+      "resources": {
+        "audit_storage_bytes": 714749,
+        "compiler_open_fd_count": 55,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534827008,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299741184,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81567744,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 864225,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 485.031,
+      "resources": {
+        "audit_storage_bytes": 758469,
+        "compiler_open_fd_count": 51,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 533688320,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299675648,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81952768,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 914211,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 490.01,
+      "resources": {
+        "audit_storage_bytes": 769823,
+        "compiler_open_fd_count": 51,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 533864448,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299671552,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81952768,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 926195,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 495.03,
+      "resources": {
+        "audit_storage_bytes": 776747,
+        "compiler_open_fd_count": 51,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 533962752,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299671552,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81952768,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 933512,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 500.027,
+      "resources": {
+        "audit_storage_bytes": 785561,
+        "compiler_open_fd_count": 51,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534093824,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299667456,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81952768,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 942800,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 505.029,
+      "resources": {
+        "audit_storage_bytes": 794398,
+        "compiler_open_fd_count": 50,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534208512,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299646976,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81952768,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 952111,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 510.029,
+      "resources": {
+        "audit_storage_bytes": 799432,
+        "compiler_open_fd_count": 51,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534298624,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299630592,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81952768,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 957457,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 515.024,
+      "resources": {
+        "audit_storage_bytes": 802645,
+        "compiler_open_fd_count": 51,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534331392,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299626496,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81952768,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 960670,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 520.032,
+      "resources": {
+        "audit_storage_bytes": 802645,
+        "compiler_open_fd_count": 51,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534331392,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299626496,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81952768,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 960670,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 525.026,
+      "resources": {
+        "audit_storage_bytes": 809071,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534421504,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299618304,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81952768,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 967096,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 530.025,
+      "resources": {
+        "audit_storage_bytes": 809071,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534421504,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299618304,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81952768,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 967096,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 535.029,
+      "resources": {
+        "audit_storage_bytes": 812284,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534454272,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299618304,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81952768,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 970309,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 540.029,
+      "resources": {
+        "audit_storage_bytes": 812284,
+        "compiler_open_fd_count": 52,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 534454272,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299618304,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 81952768,
+        "open_fd_count": 124,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 970309,
+        "thread_count": 64
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    },
+    {
+      "elapsed_seconds": 625.098,
+      "resources": {
+        "audit_storage_bytes": 887082,
+        "compiler_open_fd_count": 48,
+        "compiler_process_count": 4,
+        "compiler_resident_memory_bytes": 533737472,
+        "compiler_thread_count": 116,
+        "disk_free_bytes": 1528299458560,
+        "disk_total_bytes": 2163349569536,
+        "memory_peak_bytes": 82149376,
+        "open_fd_count": 24,
+        "sandbox_storage_bytes": 0,
+        "state_storage_bytes": 1057158,
+        "thread_count": 14
+      },
+      "runtime_generation": 4,
+      "runtime_unhealthy_replacements_total": 0
+    }
+  ],
+  "schema_version": 1,
+  "seed_failures": 25,
+  "service_configuration": {
+    "limits": {
+      "audit_bytes_per_tenant": 268435456,
+      "audit_reservation_per_turn": 1048576,
+      "audit_verify_seconds": 60,
+      "compiler_pool_size": 4,
+      "drain_timeout_seconds": 120,
+      "llama_slots": 50,
+      "llm_retries": 2,
+      "max_concurrent_turns": 2,
+      "max_connections": 128,
+      "max_credential_lifetime_days": 90,
+      "max_export_bytes": 10485760,
+      "max_history_bytes": 262144,
+      "max_schedule_bytes_per_tenant": 8388608,
+      "max_schedules_per_tenant": 32,
+      "max_steps": 8,
+      "max_tokens": 16000,
+      "max_tokens_per_turn": 1000000,
+      "max_tool_result_bytes": 16384,
+      "mcp_timeout_seconds": 90,
+      "model_http_timeout_ms": 60000,
+      "model_io_per_compiler": 13,
+      "request_deadline_seconds": 60,
+      "requests_per_minute": 60,
+      "retention_days": 90,
+      "retention_interval_seconds": 3600,
+      "socket_timeout_seconds": 30,
+      "storage_bytes_per_tenant": 1073741824,
+      "storage_reservation_per_turn": 16777216,
+      "thinking": "disabled",
+      "token_reservation_per_turn": 1000000,
+      "tokens_per_day": 10000000,
+      "turn_deadline_seconds": 120,
+      "turn_lease_seconds": 300
+    },
+    "model": "Muse-Glimmer-1.5-30B-Q8_0.gguf",
+    "provider": {
+      "endpoint_host": "host.docker.internal"
+    }
+  },
+  "target": "http://127.0.0.1:57645",
+  "test": "sigil-pi-v1-launch-capacity",
+  "topology": {
+    "max_concurrent_per_tenant": 2,
+    "offered_concurrency": 50,
+    "service_workers": 1,
+    "tenant_credentials": 25
+  }
+}

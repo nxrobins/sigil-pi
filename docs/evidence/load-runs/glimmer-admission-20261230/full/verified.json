@@ -1,0 +1,31 @@
+{
+  "report_sha256": "645e5248146c960abc75ea6c82edf6804b94e6f7e3029177053664e190444ada",
+  "artifact_sha256": "1e7127efa6416562814012fcc7eb5ca632f1047e036bb2ab03a57f39faa3152b",
+  "process_growth": {
+    "rss_bytes": 510357504,
+    "threads": 59,
+    "fds": 211
+  },
+  "gpu": {
+    "samples": 1754,
+    "competing_samples": 0,
+    "peak_gpu_bytes": 39600701440,
+    "peak_provider_kib": 74114432,
+    "busy_samples": 1266,
+    "quiet_seconds": 1200.66,
+    "initial_gpu_bytes": 170704896,
+    "monitored_peers": 8,
+    "peer_counter_changes": 0
+  },
+  "passed": true,
+  "failures": [],
+  "conditions": {
+    "baseline_sha256": "a1ecf15f38ef14e2cb0c5fa4b24ffc97288c66a34bcbc5133faa19bb8f226620",
+    "matched_limits": 33,
+    "llama_slots": 50,
+    "admission_defaults": {
+      "provider_slots": 50,
+      "extra_in_flight_turns": 2
+    }
+  }
+}

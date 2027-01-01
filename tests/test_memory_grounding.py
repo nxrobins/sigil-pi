@@ -40,6 +40,16 @@ def test_incomplete_or_malformed_responses_cannot_be_proofs(broken):
     with pytest.raises((ValueError, KeyError)): parse_response(data, request())
 
 
+def test_boolean_cannot_substitute_for_a_numeric_score():
+    req = request()
+    req["questions"]["q"] = {"type": "score", "levels": ["no", "yes"]}
+    answer = {"type": "score", "score": True, "confidence": 1, "probabilities": {"0": 0, "1": 1}}
+    with pytest.raises(ValueError, match="invalid score"):
+        parse_response({"answers": {"q": answer}}, req)
+    answer["score"] = 1
+    assert parse_response({"answers": {"q": answer}}, req)["answers"]["q"] == answer
+
+
 def test_fact_judgment_uses_audited_secret_injected_forge(scripted_llm, tmp_path, mcp):
     from conftest import make_agent
     from agent import MEMORY_SESSION, verify_audit_dir
@@ -142,7 +152,7 @@ def test_runtime_rejects_provider_allowance_without_advertised_support():
     client = ProductionSigilMCP(None, None, None)
     calls = []
     client._request = lambda *args, **kw: (calls.append(args), {"tools": []})[1]
-    with pytest.raises(RuntimeClientError, match="bounded provider"):
+    with pytest.raises(RuntimeClientError, match="bounded HTTP timing"):
         client.forge("source", grants={"http_timeout_ms": 30000})
     assert calls == [("tools/list",)]
 
@@ -333,12 +343,13 @@ def test_runtime_capability_probe_and_forge_share_deadline_and_cache_support(mon
     import runtime_client
     client = runtime_client.ProductionSigilMCP(None, None, None)
     ticks = iter([10.0, 15.0])
-    monkeypatch.setattr(runtime_client.time, "monotonic", lambda: next(ticks))
+    client._clock = lambda: next(ticks)
     probes, forges = [], []
     def request(method, **kwargs):
         probes.append((method, kwargs))
         return {"tools": [{"name": "sigil_forge", "inputSchema": {
-            "properties": {"grants": {"properties": {"http_timeout_ms": {"type": "integer"}}}}}}]}
+            "properties": {"grants": {"properties": {"http_timeout_ms": {"type": "integer", "minimum": 1,
+                "maximum": 60000, "x-sigil-http-budget": "single-request-v1"}}}}}}]}
     client._request = request
     client._tool = lambda *args, **kwargs: (forges.append((args, kwargs)), {"status": "ok"})[1]
     for _ in range(2):
@@ -489,7 +500,8 @@ def test_grounded_caller_budget_bounds_capability_negotiation_on_the_wire(tmp_pa
     from test_turn_deadline import _grounded_agent
     agent, _, clock, calls, records, receipt = _grounded_agent(tmp_path, monkeypatch)
     schema = {"tools": [{"name": "sigil_forge", "inputSchema": {
-        "properties": {"grants": {"properties": {"http_timeout_ms": {"type": "integer"}}}}}}]}
+        "properties": {"grants": {"properties": {"http_timeout_ms": {"type": "integer", "minimum": 1,
+                "maximum": 60000, "x-sigil-http-budget": "single-request-v1"}}}}}}]}
     responses = [schema] + [{"content": [{"text": json.dumps({"status": "ok", "data": {
         "output_text": output}})}]} for output in ("raw", "t00000005draft")]
     proc = _Proc([json.dumps({"jsonrpc": "2.0", "id": i + 1, "result": result}) + "\n"
@@ -497,17 +509,15 @@ def test_grounded_caller_budget_bounds_capability_negotiation_on_the_wire(tmp_pa
     agent._mcp = ProductionSigilMCP(proc, deque(), None)
     waits = []
 
-    def select(readable, writable, errors, timeout):
-        if writable:
-            return [], writable, []
-        waits.append(timeout)
+    receive = agent._mcp._receive
+
+    def delayed_receive(deadline):
+        waits.append(deadline - clock["now"])
         if len(waits) == 1:
             clock["now"] += probe_duration
-            if probe_duration >= timeout:
-                return [], [], []
-        return [proc.stdout], [], []
+        return receive(deadline)
 
-    monkeypatch.setattr("runtime_client.select.select", select)
+    monkeypatch.setattr(agent._mcp, "_receive", delayed_receive)
     if probe_duration == 5:
         with pytest.raises(TimeoutError, match="deadline"):
             agent.turn("s", "Correction: Nadia no longer lives in Oslo.")

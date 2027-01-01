@@ -33,7 +33,8 @@ for line in sys.stdin:
         result = {}
     elif method == "tools/list":
         result = {"tools": [{"name": "sigil_forge", "inputSchema": {"properties": {
-            "grants": {"properties": {"http_timeout_ms": {"type": "integer"}}}}}}]}
+            "grants": {"properties": {"http_timeout_ms": {"type": "integer", "minimum": 1,
+                "maximum": 60000, "x-sigil-http-budget": "single-request-v1"}}}}}}]}
     else:
         if mode == "effect":
             with urllib.request.urlopen(req["params"]["arguments"]["input"], data=b"effect") as response:
@@ -123,7 +124,7 @@ def test_expired_capability_reply_never_reaches_provider_endpoint(tmp_path, monk
     peer.write_text(f"#!{sys.executable}\n" + PEER)
     peer.chmod(0o755)
     (tmp_path / "mode").write_text("effect")
-    hits, outbound = [], []
+    hits, outbound = [], bytearray()
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
@@ -134,16 +135,15 @@ def test_expired_capability_reply_never_reaches_provider_endpoint(tmp_path, monk
         def log_message(self, *args):
             pass
 
-    class Writer:
-        def __init__(self, stream):
-            self.stream = stream
+    import os
+    from unittest.mock import Mock
 
-        def write(self, line):
-            outbound.append(bytes(line))
-            return self.stream.write(line)
+    def capture(fd, data):
+        count = os.write(fd, data)
+        outbound.extend(bytes(data[:count]))
+        return count
 
-        def __getattr__(self, name):
-            return getattr(self.stream, name)
+    monkeypatch.setattr(runtime_client, "os", Mock(wraps=os, write=capture, environ=os.environ))
 
     endpoint = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=endpoint.serve_forever, daemon=True).start()
@@ -162,11 +162,10 @@ def test_expired_capability_reply_never_reaches_provider_endpoint(tmp_path, monk
     try:
         if phase == "capability":
             with runtime_client.ProductionSigilMCP.spawn(peer) as client:
-                client._proc.stdin = Writer(client._proc.stdin)
                 client.initialize()
                 with pytest.raises(runtime_client.RuntimeClientTimeout):
                     client.forge("llm", input=url, grants={"http_timeout_ms": 1000}, timeout_s=1)
-                assert [loads(line)["method"] for line in outbound] == ["initialize", "tools/list"]
+                assert [loads(line)["method"] for line in outbound.splitlines()] == ["initialize", "tools/list"]
                 assert hits == []
             with runtime_client.ProductionSigilMCP.spawn(peer) as client:
                 client.initialize()
@@ -185,7 +184,6 @@ def test_expired_capability_reply_never_reaches_provider_endpoint(tmp_path, monk
 
             def spawn():
                 client = runtime_client.ProductionSigilMCP.spawn(peer)
-                client._proc.stdin = Writer(client._proc.stdin)
                 if phase == "supervisor_handoff":
                     client.forge = delayed(client.forge)
                 return client
@@ -198,13 +196,13 @@ def test_expired_capability_reply_never_reaches_provider_endpoint(tmp_path, monk
                 agent._turn_context.deadline = time.monotonic() + 1
                 with pytest.raises(TimeoutError, match="deadline"):
                     agent._forge("llm", url, {"net": ["127.0.0.1"]}, kind="tool")
-                assert [loads(line)["method"] for line in outbound] == ["initialize"]
+                assert [loads(line)["method"] for line in outbound.splitlines()] == ["initialize"]
                 assert hits == []
                 assert runtime.unhealthy_replacements == 0
                 agent._turn_context.deadline = time.monotonic() + 5
                 assert agent._forge("llm", url, {"net": ["127.0.0.1"]}, kind="tool") == ("raw", None)
                 assert hits == [b"effect"]
-                assert len([line for line in outbound if loads(line)["method"] == "tools/call"]) == 1
+                assert len([line for line in outbound.splitlines() if loads(line)["method"] == "tools/call"]) == 1
     finally:
         endpoint.shutdown()
         endpoint.server_close()

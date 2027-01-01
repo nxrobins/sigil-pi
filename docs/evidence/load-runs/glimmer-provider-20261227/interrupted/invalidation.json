@@ -1,0 +1,23 @@
+{
+  "failures": [
+    "incomplete GPU sampling or provider restart",
+    "competing GPU activity in 19 samples",
+    "combined GPU capacity exceeded",
+    "another tracked client joined, left or used Metal"
+  ],
+  "stats": {
+    "samples": 880,
+    "competing_samples": 19,
+    "peak_gpu_bytes": 80838197248,
+    "peak_provider_kib": 56903840,
+    "busy_samples": 867,
+    "quiet_seconds": 1200.45,
+    "initial_gpu_bytes": 1376190464,
+    "monitored_peers": 8,
+    "peer_counter_changes": 20
+  },
+  "provider_after": {
+    "unavailable": "OSError"
+  },
+  "interrupted": true
+}

@@ -67,7 +67,7 @@ def parse_response(payload, request):
                 out[key] = {k: answer[k] for k in ("type", "choice", "probabilities", "confidence")}
             else:
                 score = answer["score"]
-                if not isinstance(score, (float, int)) or not math.isfinite(score) or not 0 <= score <= len(expected)-1:
+                if type(score) not in (float, int) or not math.isfinite(score) or not 0 <= score <= len(expected) - 1:
                     raise ValueError("invalid score")
                 out[key] = {k: answer[k] for k in ("type", "score", "probabilities", "confidence")}
         if not all(isinstance(v, (float, int)) and not isinstance(v, bool)

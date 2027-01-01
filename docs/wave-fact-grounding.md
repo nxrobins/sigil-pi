@@ -7,7 +7,10 @@ integration with synthetic validation; production observations are unavailable.
 ## Reproducible dependencies
 
 Use the SIGIL commit and `crates`/`stdlib` trees in [SIGIL_REV](../SIGIL_REV), and the Wave
-commit in [WAVE_REV](../WAVE_REV). These pins are reviewed together with their companion PRs.
+commit in [WAVE_REV](../WAVE_REV). The host keeps the qualified SIGIL
+runtime from main, including concurrent model I/O and the `single-request-v1`
+HTTP budget. The earlier experimental SIGIL pin in the original companion PR
+does not provide this complete contract.
 Build SIGIL's `sigil-mcp` and `sigil-serve` with `--features solver`, and build
 Wave's `wave-memory-sidecar`. A runtime without the advertised bounded HTTP
 capability is refused; an older sidecar without the required safeguards is also
@@ -19,33 +22,18 @@ typed validation and replay/rollback. Its local regression checks failed before
 the repair and passed afterward; `wave-dream` recorded 501 passes and one existing
 ignored test, with formatting and Clippy checks passing.
 
-Wave's three GitHub jobs at the previous pin reported failure without executing
-because of account billing limits
-([run](https://github.com/nxrobins/wave-agent/actions/runs/39058729052)).
-Linux/Windows CI evidence is unavailable. The maintainer has authorized
-publication for review using local validation while billing prevents CI;
-neither green CI nor merge readiness is claimed, and no functional test failure
-is waived. Once billing permits, run the required GitHub checks against the final
-pins and record their actual results. Any further companion source change needs
-an updated pin and validation.
+The [Wave CI run at the pinned revision](https://github.com/nxrobins/wave-agent/actions/runs/39060969721)
+was blocked by billing before the Linux and Windows tests ran. Those checks
+remain unverified. The private Wave PR and integration with live providers
+have separate acceptance requirements. Production memory remains disabled.
 
-The SIGIL companion is [SIGIL PR #6](https://github.com/nxrobins/sigil/pull/6), whose required
-GitHub CI passed. The local host `./ci.sh` gate at
-`d6220ea4e317a2a721427c236147bdf1c530e6a7` recorded 1,383 passes, zero failures
-and errors, one documented M6 expected failure, and one Linux-only preload
-observer unavailable on macOS. Line coverage was 91.609% and branch coverage
-86.584%; critical selectors reached 100%. The source-bound summary
-`pi-d6220ea-source-gate-02-summary.json` and corresponding log are retained locally.
-Those results apply only to that host revision and do not establish acceptance of
-the updated combination. The outer executor owns fresh real SIGIL/Bonsai/BGE/Jev
-HTTP acceptance with isolated stores; its source-bound results belong in the
-companion PR evidence. No final acceptance pass is claimed here.
-
-The real protocol test accepts a pinned local sidecar through
-`PI_TEST_WAVE_SIDECAR`; an explicitly configured missing binary is a failure.
-Wave is private, so public CI exercises the hermetic protocol double rather than
-fetching its source. Full cross-repository validation is recorded against exact
-commits in the companion PR evidence. Live providers are not required by CI.
+Public CI uses a hermetic protocol double and never fetches Wave. To exercise
+the real protocol, set `PI_TEST_WAVE_SIDECAR` to the pinned local binary and
+`SIGIL_ROOT` to the built SIGIL checkout. Run
+`python -m pytest tests/test_memory.py tests/test_memory_grounding.py`.
+An explicitly configured missing binary fails the tests. The grounded test
+uses a temporary store, a scripted provider on loopback and the real compiler
+to check that a premature model confirmation is replaced with the receipt.
 
 ## Connection and safeguards
 

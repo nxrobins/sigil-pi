@@ -62,19 +62,23 @@ def observed(tmp_path, suffix):
 def delay_write_readiness(monkeypatch, memory, progress, target, expiry):
     clock = [100.0]
     writes, late_writes, ready_calls = [], [], []
-    select, write = host.select.select, os.write
-    pipe = memory._proc.stdin
-    fd = pipe.fileno()
+    poll, write = host.select.poll, os.write
+    fd = memory._proc.stdin.fileno()
     intercepted = False
 
-    def ready(readable, writable, errors, timeout):
-        result = select(readable, writable, errors, timeout)
-        if pipe in result[1]:
-            ready_calls.append(timeout)
-            limit = target + (progress != "whole")
-            if expiry is not None and len(ready_calls) == limit:
-                clock[0] = expiry
-        return result
+    class Poll:
+        def __init__(self):
+            self.waiter = poll()
+            self.register = self.waiter.register
+
+        def poll(self, timeout):
+            result = self.waiter.poll(timeout)
+            if any(d == fd and flags & host.select.POLLOUT for d, flags in result):
+                ready_calls.append(None if timeout is None else timeout / 1000)
+                limit = target + (progress != "whole")
+                if expiry is not None and len(ready_calls) == limit:
+                    clock[0] = expiry
+            return result
 
     def send(descriptor, data):
         nonlocal intercepted
@@ -93,7 +97,7 @@ def delay_write_readiness(monkeypatch, memory, progress, target, expiry):
         return size
 
     monkeypatch.setattr(host.time, "monotonic", lambda: clock[0])
-    monkeypatch.setattr(host.select, "select", ready)
+    monkeypatch.setattr(host.select, "poll", Poll)
     monkeypatch.setattr(host.os, "write", send)
     return writes, late_writes, ready_calls
 

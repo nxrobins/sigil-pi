@@ -1,8 +1,11 @@
 """Deadline and framing behavior against isolated compiler processes."""
 import json
+import os
+import select
 import socket
 import sys
 from collections import deque
+from unittest.mock import Mock
 
 import pytest
 
@@ -41,7 +44,8 @@ for line in sys.stdin:
         result = {}
     elif method == "tools/list":
         result = {"tools": [{"name": "sigil_forge", "inputSchema": {"properties": {
-            "grants": {"properties": {"http_timeout_ms": {"type": "integer"}}}}}}]}
+            "grants": {"properties": {"http_timeout_ms": {"type": "integer", "minimum": 1,
+                "maximum": 60000, "x-sigil-http-budget": "single-request-v1"}}}}}}]}
     else:
         result = {"content": [{"text": json.dumps({"status": "ok"})}]}
     response = json.dumps({"jsonrpc": "2.0", "id": req["id"], "result": result}) + "\n"
@@ -93,17 +97,28 @@ class _PeerTransport:
         self.peer.chmod(0o755)
         (tmp_path / "mode").write_text(mode)
         (tmp_path / "control-port").write_text(str(self.listener.getsockname()[1]))
-        select = runtime_client.select.select
+        transport = self
 
-        def wait(readable, writable, errors, timeout):
-            self.waits.append(timeout)
-            result = select(readable, writable, errors, timeout)
-            if not result[0] and not result[1]:
-                self.clock.advance(timeout)
-            return result
+        class Poll:
+            def __init__(self):
+                self.waiter = select.poll()
+                self.register = self.waiter.register
 
+            def poll(self, timeout_ms):
+                timeout = timeout_ms / 1000
+                transport.waits.append(timeout)
+                ready = self.waiter.poll(timeout_ms)
+                if not ready:
+                    transport.clock.advance(timeout)
+                return ready
+
+        # Instrument the real high-descriptor pipe operations in runtime_client
+        # without changing the interpreter's own descriptors or waits.
+        self.pipe = Mock(wraps=os, environ=os.environ)
+        monkeypatch.setattr(runtime_client, "os", self.pipe)
+        monkeypatch.setattr(runtime_client, "select", Mock(wraps=select, poll=Poll,
+                                                         POLLIN=select.POLLIN, POLLOUT=select.POLLOUT))
         monkeypatch.setattr(runtime_client.time, "monotonic", self.clock)
-        monkeypatch.setattr(runtime_client.select, "select", wait)
         self.runtime = SupervisedRuntime(self.spawn, min_forge_budget_s=0.01, clock=self.clock)
 
     def spawn(self):
@@ -116,45 +131,33 @@ class _PeerTransport:
         assert messages.readline() == b"ready\n"
         generation = len(self.clients)
         self.phases.append((generation, "ready"))
-        transport = self
+        phase = None
 
-        class Input:
-            def __init__(self, stream):
-                self.stream = stream
-                self.phase = None
+        def write(fd, data):
+            nonlocal phase
+            assert fd == client._proc.stdin.fileno()
+            written = os.write(fd, data)
+            if written:
+                self.writes.append((generation, bytes(data[:written])))
+                if bytes(data[:written]).endswith(b"\n"):
+                    phase = messages.readline().decode().strip()
+                    assert phase
+                    self.phases.append((generation, phase))
+            return written
 
-            def __getattr__(self, name):
-                return getattr(self.stream, name)
+        def read(fd, size):
+            assert fd == client._proc.stdout.fileno()
+            data = os.read(fd, size)
+            if data:
+                self.reads.append((generation, phase, data))
+                if generation == 1 and phase in ("partial", "dribble", "capability"):
+                    self.clock.advance(0.125)
+                    if phase == "dribble":
+                        control.sendall(b"x")
+            return data
 
-            def write(self, data):
-                written = self.stream.write(data)
-                if written:
-                    transport.writes.append((generation, bytes(data[:written])))
-                    if bytes(data[:written]).endswith(b"\n"):
-                        self.phase = messages.readline().decode().strip()
-                        assert self.phase
-                        transport.phases.append((generation, self.phase))
-                return written
-
-        class Output:
-            def __init__(self, stream):
-                self.stream = stream
-
-            def __getattr__(self, name):
-                return getattr(self.stream, name)
-
-            def read(self, size):
-                data = self.stream.read(size)
-                if data:
-                    transport.reads.append((generation, client._proc.stdin.phase, data))
-                    if generation == 1 and client._proc.stdin.phase in ("partial", "dribble", "capability"):
-                        transport.clock.advance(0.125)
-                        if client._proc.stdin.phase == "dribble":
-                            control.sendall(b"x")
-                return data
-
-        client._proc.stdin = Input(client._proc.stdin)
-        client._proc.stdout = Output(client._proc.stdout)
+        self.pipe.write = write
+        self.pipe.read = read
         if self.mode == "startup" and generation == 1:
             self.clock.advance(0.5)
         return client
@@ -243,7 +246,7 @@ def test_elapsed_processing_cannot_dispatch_or_accept_a_late_response(monkeypatc
     import runtime_client
     clock = _FakeClock()
     proc = _Proc([json.dumps({"jsonrpc": "2.0", "id": 1, "result": {}}) + "\n"])
-    client = ProductionSigilMCP(proc, deque(), None)
+    client = ProductionSigilMCP(proc, deque(), None, clock=clock)
     dumps, loads = json.dumps, json.loads
     monkeypatch.setattr(runtime_client.time, "monotonic", clock)
 
@@ -259,14 +262,18 @@ def test_elapsed_processing_cannot_dispatch_or_accept_a_late_response(monkeypatc
             clock.advance(1)
         return value
 
-    def ready(readable, writable, *args):
-        if (phase == "write_readiness" and writable) or (phase == "read_readiness" and readable):
-            clock.advance(1)
-        return readable, writable, []
+    class Poll:
+        def register(self, fd, events):
+            self.write = events == runtime_client.select.POLLOUT
+
+        def poll(self, timeout):
+            if (phase == "write_readiness" and self.write) or (phase == "read_readiness" and not self.write):
+                clock.advance(1)
+            return [1]
 
     monkeypatch.setattr(runtime_client.json, "dumps", serialize)
     monkeypatch.setattr(runtime_client.json, "loads", parse)
-    monkeypatch.setattr(runtime_client.select, "select", ready)
+    monkeypatch.setattr(runtime_client.select, "poll", Poll)
     with pytest.raises(RuntimeClientTimeout):
         client.initialize(**({"timeout_s": 1} if budget_form == "relative" else
                              {"deadline_monotonic": clock() + 1}))
@@ -278,27 +285,37 @@ def test_partial_nonblocking_io_reuses_one_deadline(monkeypatch):
     import runtime_client
     clock = _FakeClock()
     proc = _Proc()
-    client = ProductionSigilMCP(proc, deque(), None)
+    client = ProductionSigilMCP(proc, deque(), None, clock=clock)
     written, waits = [], []
     chunks = iter([None, b'{"jsonrpc":"2.0",', b'"id":1,"result":{}}\n'])
 
-    def write(data):
+    def write(fd, data):
         written.append(bytes(data))
-        return None if len(written) == 1 else min(4, len(data))
+        if len(written) == 1:
+            raise BlockingIOError
+        return min(4, len(data))
 
-    def ready(r, w, _, timeout):
-        waits.append(timeout)
-        clock.advance(0.01)
-        return r, w, []
+    def read(fd, size):
+        chunk = next(chunks)
+        if chunk is None:
+            raise BlockingIOError
+        return chunk
 
-    proc.stdin.write = write
-    proc.stdout.read = lambda size: next(chunks)
-    monkeypatch.setattr(runtime_client.time, "monotonic", clock)
-    monkeypatch.setattr(runtime_client.select, "select", ready)
+    class Poll:
+        def register(self, fd, events):
+            pass
+
+        def poll(self, timeout_ms):
+            waits.append(timeout_ms)
+            clock.advance(0.01)
+            return [1]
+
+    monkeypatch.setattr(runtime_client.os, "write", write)
+    monkeypatch.setattr(runtime_client.os, "read", read)
+    monkeypatch.setattr(runtime_client.select, "poll", Poll)
     assert client.initialize(deadline_monotonic=clock() + 1) == {}
     assert written[0] == written[1]
     assert all(a > b for a, b in zip(waits, waits[1:]))
-    assert proc.stdin.flushes == 0
 
 
 @pytest.mark.parametrize("phase", ["before_capability", "before_tool"])
@@ -306,10 +323,11 @@ def test_scheduling_between_forge_phases_never_renews_the_deadline(monkeypatch, 
     import runtime_client
     clock = _FakeClock()
     schema = {"tools": [{"name": "sigil_forge", "inputSchema": {"properties": {
-        "grants": {"properties": {"http_timeout_ms": {"type": "integer"}}}}}}]}
+        "grants": {"properties": {"http_timeout_ms": {"type": "integer", "minimum": 1,
+                "maximum": 60000, "x-sigil-http-budget": "single-request-v1"}}}}}}]}
     result = schema if phase == "before_capability" else {"content": [{"text": '{"status":"ok"}'}]}
     proc = _Proc([json.dumps({"jsonrpc": "2.0", "id": 1, "result": result}) + "\n"])
-    client = ProductionSigilMCP(proc, deque(), None)
+    client = ProductionSigilMCP(proc, deque(), None, clock=clock)
     tool = client._tool
 
     class Grants(dict):
@@ -326,7 +344,6 @@ def test_scheduling_between_forge_phases_never_renews_the_deadline(monkeypatch, 
         client._http_budget_supported = True
         client._tool = delayed_tool
     monkeypatch.setattr(runtime_client.time, "monotonic", clock)
-    monkeypatch.setattr(runtime_client.select, "select", lambda r, w, *args: (r, w, []))
     with pytest.raises(RuntimeClientTimeout) as error:
         client.forge("stateful", grants=Grants(http_timeout_ms=1000), timeout_s=1)
     assert error.value.budget_expired

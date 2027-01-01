@@ -1,0 +1,49 @@
+{
+  "scope": "Local engineering qualification, no release or launch approval",
+  "cpu": "Apple M3 Ultra",
+  "host_os": "macOS 26.7.3",
+  "memory_gib": 96,
+  "container_image": "sigil-pi-h1-drill-amd64:20261112",
+  "container_image_id": "sha256:adbfd63a591d249718547b0a8c0a971285dae73def49986bbedb5167bbb9f81e",
+  "platform": "linux/amd64",
+  "docker_cpu_count": 24,
+  "docker_memory_bytes": 8318365696,
+  "sigil_ref": "0e65bb6a302c4c3a9b0b69d74c70305bb2ff1861",
+  "crates_tree": "44211ff2e8991e6507ae291165d8ef65de798e9e",
+  "stdlib_tree": "3690c875f8bb86a2cafae35486c187429bd9c5fc",
+  "sigil_mcp_sha256": "dd7106bc645232141212ed6a90689789a5fd1036225c83b73d80ed7c882bb9ab",
+  "harness_sha256": "bfbc5adc11c2744350079c0115e5be21bad2aa396613d77e01b6d0037d54f0a9",
+  "sigil_solver": true,
+  "model": "Muse-Glimmer-1.5-30B-Q8_0.gguf",
+  "model_sha256": "3ecb6a111c87cd1ebf51898b2f5472d2d4faeb639ca9dfa058d34fac19a3e77f",
+  "llama_server_sha256": "b98ac18a32c1f421253cdf26b304884469a9f40f585d1bab8579544ca3a3108f",
+  "llama_build": "b13562-d0a75b311",
+  "full_run_options": "--standby-port 8082 --max-seconds 28800 --context 819200 --split --sliding --prompt-lookup",
+  "io_per_compiler": 13,
+  "approved_by_note": "Operator approved the forecast in chat. The name recorded by the harness is inferred from local Git identity as in the previous engineering measurement.",
+  "baseline": "glimmer-recall-20261228/full",
+  "baseline_report_sha256": "a1ecf15f38ef14e2cb0c5fa4b24ffc97288c66a34bcbc5133faa19bb8f226620",
+  "measured_settings": {
+    "PI_LLAMA_SLOTS": 50,
+    "PI_MODEL_IO_PER_COMPILER": 13,
+    "PI_THINKING": "disabled"
+  },
+  "packages": {
+    "full": {
+      "sha256": "1e7127efa6416562814012fcc7eb5ca632f1047e036bb2ab03a57f39faa3152b",
+      "app_commit": "45a84b92d92bfb9a1e1ff40681860c0b994c1410"
+    }
+  },
+  "validation": {
+    "mac_standalone_passed": 3070,
+    "mac_standalone_skipped": 2951,
+    "gpu_and_condition_tests": 17
+  },
+  "fixture_commit": "45a84b92d92bfb9a1e1ff40681860c0b994c1410",
+  "fixture_sha256": "f596ac7cda3eeea5b2af21a0bd82d7136ae8195058dbc5284eef4349362144c6",
+  "harness_commit": "afab14bc0101b826046fe0954725aadd3ac191be",
+  "reported_admission_defaults": {
+    "provider_slots": 50,
+    "extra_in_flight_turns": 2
+  }
+}

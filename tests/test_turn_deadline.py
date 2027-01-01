@@ -373,10 +373,17 @@ def test_grounded_session_wait_uses_budget_and_cleans_up_on_failure(tmp_path, mo
             clock["now"] += timeout
             return False
 
-    monkeypatch.setattr(agent, "_session_lock", lambda session: Lock())
+    claim = agent._session_lock
+
+    def waiting(session):
+        claim(session)
+        return Lock()
+
+    monkeypatch.setattr(agent, "_session_lock", waiting)
     with pytest.raises(TimeoutError, match="waiting for session"):
         agent.turn("s", "hello")
     assert waits == [5]
+    assert not agent._locks
     assert calls == records == []
     assert not hasattr(agent._turn_context, "deadline")
     assert agent.memory_delivery_receipt() is None
@@ -476,7 +483,8 @@ def test_capability_negotiation_leaves_only_its_remainder_for_retry(tmp_path, mo
     agent, _, clock, _, records, receipt = _grounded_agent(tmp_path, monkeypatch)
     agent._compose = lambda *args: "llm"
     schema = {"tools": [{"name": "sigil_forge", "inputSchema": {
-        "properties": {"grants": {"properties": {"http_timeout_ms": {"type": "integer"}}}}}}]}
+        "properties": {"grants": {"properties": {"http_timeout_ms": {"type": "integer", "minimum": 1,
+                "maximum": 60000, "x-sigil-http-budget": "single-request-v1"}}}}}}]}
     error = {"content": [{"text": json.dumps({"status": "error", "diagnostics": [
         {"code": "R803", "message": "tool returned error (502)"}]})}]}
     proc = _Proc([json.dumps({"jsonrpc": "2.0", "id": i + 1, "result": result}) + "\n"
@@ -484,19 +492,19 @@ def test_capability_negotiation_leaves_only_its_remainder_for_retry(tmp_path, mo
     agent._mcp = ProductionSigilMCP(proc, deque(), None)
     waits, sleeps = [], []
 
-    def select(readable, writable, errors, timeout):
-        if writable:
-            return [], writable, []
-        waits.append(timeout)
+    receive = agent._mcp._receive
+
+    def delayed_receive(deadline):
+        waits.append(deadline - clock["now"])
         if len(waits) == 1:
             clock["now"] += 4.875
-        return [proc.stdout], [], []
+        return receive(deadline)
 
     def sleep(delay):
         sleeps.append(delay)
         clock["now"] += delay
 
-    monkeypatch.setattr("runtime_client.select.select", select)
+    monkeypatch.setattr(agent._mcp, "_receive", delayed_receive)
     monkeypatch.setattr(time, "sleep", sleep)
     agent._sleep = sleep
     with pytest.raises(TimeoutError, match="deadline"):
@@ -536,7 +544,6 @@ def test_provider_scheduling_gaps_do_not_renew_the_enclosing_budget(tmp_path, mo
     agent._mcp = client
     if phase == "before_agent":
         clock["now"] = 104.01
-    monkeypatch.setattr("runtime_client.select.select", lambda r, w, *args: (r, w, []))
     with pytest.raises(TimeoutError, match="deadline"):
         _retrying_provider_turn(agent, caller)
     assert proc.stdin.writes == []
@@ -556,7 +563,6 @@ def test_ordinary_stateful_tools_keep_the_configured_or_earlier_external_deadlin
 
     clock = {"now": 100.0}
     monkeypatch.setattr(time, "monotonic", lambda: clock["now"])
-    monkeypatch.setattr("runtime_client.select.select", lambda r, w, *args: (r, w, []))
     result = {"content": [{"text": json.dumps({"status": "ok", "data": {"output_text": "ok"}})}]}
     proc = _Proc([json.dumps({"jsonrpc": "2.0", "id": 1, "result": result}) + "\n"])
     client = ProductionSigilMCP(proc, deque(), None)

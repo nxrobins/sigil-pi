@@ -9,7 +9,8 @@ from test_runtime_client import _FakeClock, _Proc
 
 
 SCHEMA = {"tools": [{"name": "sigil_forge", "inputSchema": {"properties": {
-    "grants": {"properties": {"http_timeout_ms": {"type": "integer"}}}}}}]}
+    "grants": {"properties": {"http_timeout_ms": {"type": "integer", "minimum": 1,
+                "maximum": 60000, "x-sigil-http-budget": "single-request-v1"}}}}}}]}
 
 
 def _wire_client():
@@ -25,7 +26,6 @@ def _wire_client():
 def test_handoffs_never_extend_the_original_deadline(monkeypatch, phase):
     clock = _FakeClock()
     monkeypatch.setattr(runtime_client.time, "monotonic", clock)
-    monkeypatch.setattr(runtime_client.select, "select", lambda r, w, *args: (r, w, []))
     clients, procs = [], []
     paused = []
 

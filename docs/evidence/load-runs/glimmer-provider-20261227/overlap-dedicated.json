@@ -1,0 +1,28 @@
+{
+  "artifact": "1a6e9b1530ecc3ab0be314574f9bc1c2ef50d3bbc694b24d6341e92da7e7ada7",
+  "simultaneous": 50,
+  "matched": 50,
+  "generations": 4,
+  "replacements": 0,
+  "elapsed_s": 1.186,
+  "compiler_rss_bytes": {
+    "initial": [
+      11960320,
+      11825152,
+      11743232,
+      11943936
+    ],
+    "after_http": [
+      108371968,
+      104882176,
+      108339200,
+      108371968
+    ],
+    "after_parse": [
+      147611648,
+      144060416,
+      108339200,
+      108371968
+    ]
+  }
+}
