@@ -1,0 +1,485 @@
+--- a/native/service/src/automatic.rs
++++ b/native/service/src/automatic.rs
+@@ -508,7 +508,5 @@
+                 let mut transaction = retirement.open(store)?;
+                 let mut clock = now()?;
+-                for key in keys {
+-                    transaction.retire_generation(store, &mut clock, &[key])?;
+-                }
++                transaction.retire_catalog(store, &mut clock, keys)?;
+             }
+         }
+--- a/native/service/src/transaction.rs
++++ b/native/service/src/transaction.rs
+@@ -7,4 +7,5 @@
+ use serde::{Deserialize, Serialize};
+ use sha2::{Digest, Sha256};
++use sigil_durable_store::store::reservation::slots::{MAX_RETIREMENTS, Retirement};
+ use sigil_durable_store::store::{Access, Batch, ReadKey, Receipt, Record, Scope, Store};
+ use sigil_worker_bridge::Config as WorkerConfig;
+@@ -30,4 +31,18 @@
+     scope: Scope,
+ }
++struct RetirementPlan {
++    batch: Batch,
++    request: Retirement,
++    deadline: Instant,
++}
++
++fn retirement_error(error: sigil_durable_store::store::Error) -> &'static str {
++    if error == sigil_durable_store::store::Error::CommitUncertain {
++        "commit_uncertain"
++    } else {
++        "retirement_refused"
++    }
++}
++
+ /// Keep the actual admitted pure worker and bound templates across bootstrap;
+ /// do not re-read a different program when application storage is opened later.
+@@ -271,4 +286,24 @@
+         values: &[String],
+     ) -> Result<Applied> {
++        let (context, proposal) = self.retirement_plan(store, last_clock, values)?;
++        let receipt = if let Some(plan) = proposal {
++            admit_time(None, last_clock, plan.deadline, now)?;
++            Some(
++                store
++                    .commit_retiring_reservation(&self.scope, &plan.batch, &plan.request)
++                    .map_err(retirement_error)?,
++            )
++        } else {
++            None
++        };
++        Ok(Applied { context, receipt })
++    }
++
++    fn retirement_plan(
++        &mut self,
++        store: &mut Store,
++        last_clock: &mut u64,
++        values: &[String],
++    ) -> Result<([String; 2], Option<RetirementPlan>)> {
+         if !store.has_reservation_generations()
+             || self
+@@ -282,33 +317,119 @@
+         }
+         let plan = self.prepare_inner(store, last_clock, values, true)?;
+-        let receipt = match (plan.batch, plan.funding) {
++        let proposal = match (plan.batch, plan.funding) {
+             (None, None) => None,
+             (Some(batch), Some(funding))
+                 if funding.release && funding.records == 0 && funding.live_bytes == 0 =>
+             {
+-                let retirement = funding
++                let request = funding
+                     .identity
+                     .as_ref()
+                     .ok_or("funding_identity")?
+                     .retirement(&funding.namespace, &funding.key)?;
+-                admit_time(None, last_clock, plan.deadline, now)?;
+-                Some(
+-                    store
+-                        .commit_retiring_reservation(&self.scope, &batch, &retirement)
+-                        .map_err(|e| {
+-                            if e == sigil_durable_store::store::Error::CommitUncertain {
+-                                "commit_uncertain"
+-                            } else {
+-                                "retirement_refused"
+-                            }
+-                        })?,
+-                )
++                Some(RetirementPlan {
++                    batch,
++                    request,
++                    deadline: plan.deadline,
++                })
+             }
+             _ => return Err("funding_profile"),
+         };
+-        Ok(Applied {
+-            context: plan.context,
+-            receipt,
+-        })
++        Ok((plan.context, proposal))
++    }
++
++    /// Only the exclusive startup pass can group plans. Resolve all inputs
++    /// before evaluating the next key: even a no-op must see preceding writes.
++    /// SIGIL still observes and authorizes every individual retirement.
++    pub(crate) fn retire_catalog(
++        &mut self,
++        store: &mut Store,
++        last_clock: &mut u64,
++        keys: Vec<String>,
++    ) -> Result<()> {
++        let mut pending = Vec::new();
++        for (index, key) in keys.into_iter().enumerate() {
++            let values = [key];
++            if index.is_multiple_of(MAX_RETIREMENTS)
++                || Self::depends_on(&self.inputs, &values, &pending)?
++            {
++                self.commit_pending(store, last_clock, &mut pending)?;
++            }
++            let (_, Some(plan)) = self.retirement_plan(store, last_clock, &values)? else {
++                continue;
++            };
++            pending.push(plan);
++        }
++        self.commit_pending(store, last_clock, &mut pending)
++    }
++
++    fn depends_on(inputs: &[Input], values: &[String], pending: &[RetirementPlan]) -> Result<bool> {
++        if pending.is_empty() {
++            return Ok(false);
++        }
++        for input in inputs {
++            match input {
++                Input::Read { namespace, key } => {
++                    let key = key.resolve(values)?;
++                    if pending.iter().any(|p| {
++                        p.batch
++                            .writes
++                            .iter()
++                            .any(|w| w.namespace == *namespace && w.key == key)
++                    }) {
++                        return Ok(true);
++                    }
++                }
++                Input::Reservation { namespace, key } => {
++                    let key = key.resolve(values)?;
++                    if pending
++                        .iter()
++                        .any(|p| p.request.namespace != *namespace || p.request.key == key)
++                    {
++                        return Ok(true);
++                    }
++                }
++                _ => {}
++            }
++        }
++        Ok(false)
++    }
++
++    fn commit_pending(
++        &self,
++        store: &mut Store,
++        last_clock: &mut u64,
++        pending: &mut Vec<RetirementPlan>,
++    ) -> Result<()> {
++        // An overlapping read or an aggregate that would exceed a normal
++        // batch limit ends the group. Split only before any commit attempt.
++        while !pending.is_empty() {
++            let mut batch = Batch {
++                checks: vec![],
++                writes: vec![],
++            };
++            let mut deadline = pending[0].deadline;
++            let mut count = 0;
++            for plan in pending.iter() {
++                let (checks, writes) = (batch.checks.len(), batch.writes.len());
++                batch.checks.extend_from_slice(&plan.batch.checks);
++                batch.writes.extend_from_slice(&plan.batch.writes);
++                if store.check_batch(&self.scope, &batch).is_err() {
++                    if count == 0 {
++                        return Err("retirement_refused");
++                    }
++                    batch.checks.truncate(checks);
++                    batch.writes.truncate(writes);
++                    break;
++                }
++                deadline = deadline.min(plan.deadline);
++                count += 1;
++            }
++            let requests: Vec<_> = pending.drain(..count).map(|p| p.request).collect();
++            admit_time(None, last_clock, deadline, now)?;
++            store
++                .commit_retiring_reservations(&self.scope, &batch, &requests)
++                .map_err(retirement_error)?;
++        }
++        Ok(())
+     }
+
+@@ -509,4 +630,46 @@
+     use sigil_durable_store::store::{Check, Mutation};
+
++    #[test]
++    fn prior_writes_and_slot_changes_are_visible_even_to_a_later_no_op() {
++        use sigil_durable_store::store::reservation::Generation;
++        let prior = [RetirementPlan {
++            batch: Batch {
++                checks: vec![],
++                writes: vec![Mutation {
++                    namespace: "state".into(),
++                    key: "previous".into(),
++                    revision: 2,
++                    value: None,
++                }],
++            },
++            request: Retirement {
++                namespace: "holds".into(),
++                key: "one".into(),
++                revision: 1,
++                binding: [0; 32],
++                generation: Generation {
++                    pool: "p".into(),
++                    slot: 0,
++                    generation: 1,
++                },
++            },
++            deadline: Instant::now(),
++        }];
++        let reservation = || Input::Reservation {
++            namespace: "holds".into(),
++            key: crate::policy::Key::Value { index: 0 },
++        };
++        for (read, key, flush) in [
++            ("previous", "two", true),
++            ("other", "one", true),
++            ("other", "two", false),
++        ] {
++            assert_eq!(
++                Transaction::depends_on(&[input(read), reservation()], &[key.into()], &prior),
++                Ok(flush)
++            );
++        }
++    }
++
+     fn input(key: &str) -> Input {
+         Input::Read {
+--- a/native/store/src/maintenance_snapshot_tests.rs
++++ b/native/store/src/maintenance_snapshot_tests.rs
+@@ -409,2 +409,119 @@
+     drop(dir);
+ }
++
++fn group_fixture() -> (
++    tempfile::TempDir,
++    Store,
++    Scope,
++    Batch,
++    Vec<reservation::slots::Retirement>,
++) {
++    let (dir, mut store, scope) = fresh();
++    let mut updates = batch("state", 2, Some("retired"));
++    for name in ["second", "third", "fourth"] {
++        let held = store
++            .commit_reserving(
++                &scope,
++                &batch(name, 0, Some("kept")),
++                &reservation::Request {
++                    namespace: "b".into(),
++                    key: name.into(),
++                    binding: [8; 32],
++                    credits: reservation::Credits {
++                        records: 1,
++                        live_bytes: 1000,
++                    },
++                },
++            )
++            .unwrap()
++            .held
++            .unwrap();
++        store
++            .commit_spending(&scope, &batch(name, 1, Some("done")), &held, held.credits())
++            .unwrap();
++        updates
++            .writes
++            .extend(batch(name, 2, Some("retired")).writes);
++    }
++    anchored::ROOT_CALLS.with(|n| n.set(0));
++    let requests = ["hold", "second", "third", "fourth"]
++        .into_iter()
++        .zip(&updates.writes)
++        .map(|(name, update)| {
++            let (records, fact) = store
++                .get_many_with_reservation(&scope, &[key("a", &update.key)], &key("b", name))
++                .unwrap();
++            assert_eq!(records[0].revision, update.revision);
++            reservation::slots::Retirement {
++                namespace: "b".into(),
++                key: name.into(),
++                revision: fact.revision,
++                binding: fact.binding,
++                generation: fact.generation.unwrap(),
++            }
++        })
++        .collect();
++    (dir, store, scope, updates, requests)
++}
++
++#[test]
++fn four_verified_decisions_share_only_the_three_commit_scans() {
++    let (_dir, mut store, scope, updates, requests) = group_fixture();
++    assert_eq!(anchored::ROOT_CALLS.with(|n| n.get()), 4);
++    store
++        .commit_retiring_reservations(&scope, &updates, &requests)
++        .unwrap();
++    assert_eq!(anchored::ROOT_CALLS.with(|n| n.get()), 7);
++    assert!(store.reservation_keys(&scope, "b").unwrap().is_empty());
++    for write in updates.writes {
++        let record = store.get(&scope, "a", &write.key).unwrap();
++        assert_eq!(record.revision, 3);
++        assert_eq!(record.value, write.value);
++    }
++}
++
++#[test]
++fn stale_last_member_undoes_all_retirements_and_writes() {
++    let (_dir, mut store, scope, updates, mut requests) = group_fixture();
++    let before = anchored::snapshot(&store.connection, 7).unwrap();
++    requests[3].generation.generation += 1;
++    assert_eq!(
++        store.commit_retiring_reservations(&scope, &updates, &requests),
++        Err(Error::Conflict)
++    );
++    assert_eq!(anchored::snapshot(&store.connection, 7).unwrap(), before);
++    requests[3].generation.generation -= 1;
++    store
++        .commit_retiring_reservations(&scope, &updates, &requests)
++        .unwrap();
++}
++
++#[test]
++fn grouped_retirements_preserve_limits_conflicts_and_execution_fence() {
++    let (_dir, mut store, scope, mut updates, requests) = group_fixture();
++    let before = anchored::snapshot(&store.connection, 7).unwrap();
++    assert_eq!(
++        store.commit_retiring_reservations(&scope, &updates, &[]),
++        Err(Error::Invalid)
++    );
++    updates.writes[3].revision += 1;
++    assert_eq!(
++        store.commit_retiring_reservations(&scope, &updates, &requests),
++        Err(Error::Conflict)
++    );
++    updates.writes[3].revision -= 1;
++    let limit = store.limits.batch_items;
++    store.limits.batch_items = 3;
++    assert_eq!(
++        store.commit_retiring_reservations(&scope, &updates, &requests),
++        Err(Error::Invalid)
++    );
++    store.limits.batch_items = limit;
++    let lease = store.execution_lease().unwrap();
++    drop(lease);
++    assert_eq!(
++        store.commit_retiring_reservations(&scope, &updates, &requests),
++        Err(Error::Denied)
++    );
++    assert_eq!(anchored::snapshot(&store.connection, 7).unwrap(), before);
++}
+--- a/native/store/src/reservation.rs
++++ b/native/store/src/reservation.rs
+@@ -256,5 +256,5 @@
+ pub(super) enum Change<'a> {
+     Create(&'a Request, &'a [Allowance], Option<&'a Generation>),
+-    Retire(&'a slots::Retirement),
++    Retire(&'a [slots::Retirement]),
+     Spend(
+         &'a Held,
+@@ -272,32 +272,34 @@
+ ) -> Result<()> {
+     let (namespace, key, entry) = match change {
+-        Change::Retire(request) => {
++        Change::Retire(requests) => {
+             if profile != 7 {
+                 return Err(Error::Invalid);
+             }
+-            let old = read(connection, &request.namespace, &request.key, profile)?
+-                .ok_or(Error::Conflict)?;
+-            if old.revision != request.revision
+-                || old.binding != request.binding
+-                || old.generation.as_ref() != Some(&request.generation)
+-                || !old.credits.empty()
+-                || !audit::empty(&old.audits)
+-                || !old
+-                    .witness
+-                    .as_ref()
+-                    .is_some_and(|w| w.assignment.is_empty())
+-            {
+-                return Err(Error::Conflict);
+-            }
+-            slots::release(connection, &request.generation)?;
+-            if connection
+-                .execute(
+-                    "DELETE FROM reservations WHERE namespace=?1 AND key=?2",
+-                    params![request.namespace, request.key],
+-                )
+-                .map_err(|_| Error::Storage)?
+-                != 1
+-            {
+-                return Err(Error::Conflict);
++            for request in requests {
++                let old = read(connection, &request.namespace, &request.key, profile)?
++                    .ok_or(Error::Conflict)?;
++                if old.revision != request.revision
++                    || old.binding != request.binding
++                    || old.generation.as_ref() != Some(&request.generation)
++                    || !old.credits.empty()
++                    || !audit::empty(&old.audits)
++                    || !old
++                        .witness
++                        .as_ref()
++                        .is_some_and(|w| w.assignment.is_empty())
++                {
++                    return Err(Error::Conflict);
++                }
++                slots::release(connection, &request.generation)?;
++                if connection
++                    .execute(
++                        "DELETE FROM reservations WHERE namespace=?1 AND key=?2",
++                        params![request.namespace, request.key],
++                    )
++                    .map_err(|_| Error::Storage)?
++                    != 1
++                {
++                    return Err(Error::Conflict);
++                }
+             }
+             return Ok(());
+--- a/native/store/src/reservation_slots.rs
++++ b/native/store/src/reservation_slots.rs
+@@ -13,4 +13,7 @@
+     pub generation: u64,
+ }
++
++/// Bound temporary work and keep the earliest producer deadline in force.
++pub const MAX_RETIREMENTS: usize = 4;
+
+ pub struct Retirement {
+@@ -211,4 +214,15 @@
+         request: &Retirement,
+     ) -> Result<Receipt> {
++        self.commit_retiring_reservations(scope, batch, std::slice::from_ref(request))
++    }
++
++    /// Commit one scoped batch with a bounded set of exact, zero-credit
++    /// retirements. No partial receipt. A stale member rolls back every slot.
++    pub fn commit_retiring_reservations(
++        &mut self,
++        scope: &Scope,
++        batch: &Batch,
++        requests: &[Retirement],
++    ) -> Result<Receipt> {
+         if self.reserving != 7 || self.execution_issued.get() {
+             return Err(Error::Denied);
+@@ -217,7 +231,16 @@
+         // commit_storage_reserved checks physical identity and the full current
+         // root inside the write transaction before any retirement is applied.
+-        self.reservation_owner(scope, &request.namespace, &request.key)?;
+-        self.reservation_batch(scope, batch, &request.namespace)?;
+-        self.commit_storage_reserved(batch, Some(Change::Retire(request)), None, || {})
++        let first = requests.first().ok_or(Error::Invalid)?;
++        if requests.len() > MAX_RETIREMENTS || requests.len() > batch.writes.len() {
++            return Err(Error::Invalid);
++        }
++        for request in requests {
++            if request.namespace != first.namespace {
++                return Err(Error::Denied);
++            }
++            self.reservation_owner(scope, &request.namespace, &request.key)?;
++        }
++        self.reservation_batch(scope, batch, &first.namespace)?;
++        self.commit_storage_reserved(batch, Some(Change::Retire(requests)), None, || {})
+     }
+ }
