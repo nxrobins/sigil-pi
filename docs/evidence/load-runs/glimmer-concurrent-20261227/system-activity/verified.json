@@ -1,0 +1,31 @@
+{
+  "report_sha256": "69e8be8a3de648970035fb735ec6d85d045dd9d2d7241a200d756955bae51612",
+  "artifact_sha256": "b752453ee8a84e18c2a35887fb71acd0e2e24e886c355e793e346b6809199f7e",
+  "process_growth": {
+    "rss_bytes": 518176768,
+    "threads": 59,
+    "fds": 177
+  },
+  "gpu": {
+    "samples": 1829,
+    "competing_samples": 10,
+    "peak_gpu_bytes": 41379938304,
+    "peak_provider_kib": 56964464,
+    "busy_samples": 1822,
+    "quiet_seconds": 1201.09,
+    "initial_gpu_bytes": 975650816,
+    "monitored_peers": 8,
+    "peer_counter_changes": 10
+  },
+  "passed": false,
+  "failures": [
+    "request error rate 0.618396 is not below 0.005",
+    "single_step has 76 continuity_failures",
+    "tool_using has 695 tool_contract_violations",
+    "tool_using has 75 continuity_failures",
+    "42 of 50 load clients completed fewer than 26 successful requests: client 1 (4), client 3 (4), client 4 (21), client 5 (4), client 6 (21), client 7 (4), client 8 (20), client 9 (4), client 11 (4), client 12 (20) and 32 more",
+    "competing GPU activity in 10 samples",
+    "another tracked client joined, left or used Metal",
+    "load profile single_step has continuity_failures"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "excluded/contended": {
+    "report_sha256": "881a95251d08eb670e1ee7d4b1cbefe8603b0dc4be101fee39998587ce0ddf6d",
+    "fixture_sha256": "f596ac7cda3eeea5b2af21a0bd82d7136ae8195058dbc5284eef4349362144c6",
+    "provider_log_sha256": "e939a80a21745ad06af79aab71355d25776291666386fdbf679ced84f51f094f",
+    "elapsed_after_setup_seconds": 2660.989,
+    "successes": 5186,
+    "recall_checks": 549,
+    "harness_failures": [
+      "run was interrupted"
+    ],
+    "reason": "Interrupted on competing GPU use. Discarded before restarting with a fresh provider and fresh state.",
+    "gpu": {
+      "samples": 1285,
+      "competing_samples": 4,
+      "peak_gpu_bytes": 70253477888,
+      "peak_provider_kib": 64247168,
+      "busy_samples": 944,
+      "quiet_seconds": 1202.9,
+      "initial_gpu_bytes": 823705600,
+      "monitored_peers": 8,
+      "peer_counter_changes": 19
+    },
+    "gpu_failures": [
+      "competing GPU activity in 4 samples",
+      "another tracked client joined, left or used Metal"
+    ]
+  },
+  "excluded/smoke": {
+    "report_sha256": "812e841c013354a719e8d1a493c2465686d928b6a10376b4975383f914b48428",
+    "fixture_sha256": "e0ae9538b261c3f1b48c7eb70aacd2d676de0e8a800c0e430f748fb79d9a094a",
+    "provider_log_sha256": "5ce76eee0759015f253ce9f6f9fb585f6c2c2380ab400593d426edb6d07e93f7",
+    "elapsed_after_setup_seconds": 436.802,
+    "successes": 923,
+    "recall_checks": 125,
+    "harness_failures": [],
+    "reason": "420-second diagnostic on the same temporary provider as the interleaved probe. Preliminary launcher. Excluded from qualification."
+  }
+}

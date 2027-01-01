@@ -1,0 +1,58 @@
+{
+  "scope": "Local engineering qualification, no release or launch approval",
+  "cpu": "Apple M3 Ultra",
+  "host_os": "macOS 26.7.3",
+  "memory_gib": 96,
+  "container_image": "sigil-pi-h1-drill-amd64:20261112",
+  "container_image_id": "sha256:adbfd63a591d249718547b0a8c0a971285dae73def49986bbedb5167bbb9f81e",
+  "platform": "linux/amd64",
+  "docker_cpu_count": 24,
+  "docker_memory_bytes": 8318365696,
+  "sigil_ref": "0e65bb6a302c4c3a9b0b69d74c70305bb2ff1861",
+  "crates_tree": "44211ff2e8991e6507ae291165d8ef65de798e9e",
+  "stdlib_tree": "3690c875f8bb86a2cafae35486c187429bd9c5fc",
+  "sigil_mcp_sha256": "dd7106bc645232141212ed6a90689789a5fd1036225c83b73d80ed7c882bb9ab",
+  "harness_sha256": "bfbc5adc11c2744350079c0115e5be21bad2aa396613d77e01b6d0037d54f0a9",
+  "sigil_solver": true,
+  "model": "Muse-Glimmer-1.5-30B-Q8_0.gguf",
+  "model_sha256": "3ecb6a111c87cd1ebf51898b2f5472d2d4faeb639ca9dfa058d34fac19a3e77f",
+  "llama_server_sha256": "b98ac18a32c1f421253cdf26b304884469a9f40f585d1bab8579544ca3a3108f",
+  "llama_build": "b13562-d0a75b311",
+  "full_run_options": "--standby-port 8082 --max-seconds 28800 --context 819200 --split --sliding",
+  "io_per_compiler": 13,
+  "approved_by_note": "Operator approved the forecast in chat. The name recorded by the harness is inferred from local Git identity as in the previous engineering measurement.",
+  "baseline": "glimmer-concurrent-20261227/full",
+  "baseline_report_sha256": "489240e13efee27125e0dddabf1b871958e88b51c151946c1fa497efb2062ef6",
+  "archived_fixture_commit": "8f38d05a3c389bf337d39cfc5d51dac02af123c5",
+  "idle_copy_experiment_commit": "9d81d906c2ecd2aa07200854cc33af921733c08c",
+  "measured_settings": {
+    "PI_LLAMA_SLOTS": 50,
+    "PI_MODEL_IO_PER_COMPILER": 13,
+    "PI_THINKING": "disabled"
+  },
+  "packages": {
+    "adaptive": {
+      "sha256": "e7468d7148df83d4aa455438fc998c31c347a4f2bbb243de011a9617ec0bee90",
+      "app_commit": "8f38d05a3c389bf337d39cfc5d51dac02af123c5"
+    },
+    "dedicated": {
+      "sha256": "1a6e9b1530ecc3ab0be314574f9bc1c2ef50d3bbc694b24d6341e92da7e7ada7",
+      "app_commit": "50536f11a7703f507f218b0a5eeac7c1a6e73e3b"
+    },
+    "full": {
+      "sha256": "326c45279a62b59cac018d25ffb66ae3227c963a38a7675941ed74a190e76b84",
+      "app_commit": "64b859e33916445f82accb6b8e8871dcd8e1d417"
+    },
+    "smoke": {
+      "sha256": "079ccfd8d5e4b107334b85d8109f80c06f120c1bb32235ff0eccef727536ad5d",
+      "app_commit": null,
+      "note": "Uncommitted preliminary build with a larger cold batch. The trial also used three short slot probes before setup."
+    }
+  },
+  "validation": {
+    "mac_selected_tests": 937,
+    "linux_selected_tests": 54,
+    "gpu_and_condition_tests": 12,
+    "linux_note": "The pinned container lacks pytest-timeout. An external 180-second timeout bounded the suite. Two warnings identify the unused pytest timeout options."
+  }
+}
