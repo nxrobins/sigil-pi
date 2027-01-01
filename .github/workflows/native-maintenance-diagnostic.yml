@@ -12,7 +12,9 @@ permissions:
 jobs:
   native-maintenance:
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    # The frozen 330-minute aggregate budget includes setup, build and
+    # qualification. Leave 20 minutes to stop and retain observations.
+    timeout-minutes: 350
     env:
       PYTHONDONTWRITEBYTECODE: '1'
       Z3_VERSION: '4.12.2'
@@ -52,9 +54,9 @@ jobs:
       - name: Verify frozen application and explicit build inputs
         timeout-minutes: 2
         run: python qualification/native-maintenance/prepare.py "$RUNNER_TEMP/maintenance-source"
-      - name: Install locked test dependencies
+      - name: Install hash-locked test dependencies at the frozen versions
         timeout-minutes: 15
-        run: python -m pip install --disable-pip-version-check -r "$RUNNER_TEMP/maintenance-source/requirements-dev.lock"
+        run: python -m pip install --disable-pip-version-check --require-hashes -r requirements-dev.lock -c "$RUNNER_TEMP/maintenance-source/requirements-dev.lock"
       - name: Install pinned Z3
         timeout-minutes: 10
         run: |
