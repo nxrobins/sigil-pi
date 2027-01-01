@@ -219,7 +219,10 @@ def test_paragraph_evidence_survives_failed_delivery(tmp_path, failure):
         assert agent.store.load("s") == [{"role": "user", "content": MESSAGES["withdrawal"]}]
         assert not [r for r in requests(log) if r.get("kind") == "agent_action"]
         if failure == "flush_timeout":
-            assert memory._pending[0][0]["text"] == MESSAGES["withdrawal"]
+            assert agent.memory_delivery_receipt()["storage_commit"] == "unconfirmed"
+            assert not memory._pending  # uncertain writes cannot be automatically replayed
+            assert memory.record("other", "follow-up", "user_message")["recorded"] is True
+            assert sum(r.get("text") == MESSAGES["withdrawal"] for r in requests(log)) == 2
         else:
             assert saved_records(log)[0]["text"] == MESSAGES["withdrawal"]
     finally:

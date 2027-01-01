@@ -1482,61 +1482,75 @@ class PiMemory:
         sidecar_env = {k: v for k, v in os.environ.items()
                        if not (k.endswith("_API_KEY") or k.startswith("PI_SECRET_")
                                or k in ("PI_AUTH_TOKEN", "PI_AUDIT_KEY"))}
+        self._command = tuple(cmd)
+        self._sidecar_env = sidecar_env
+        self._restart_needed = False
+        self._start_sidecar()
+
+    def _start_sidecar(self):
+        """Start with exclusive protocol ownership, including on replacement."""
+        self._read_buffer = b""
         self._proc = subprocess.Popen(
-            cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, bufsize=0, env=sidecar_env)
-        os.set_blocking(self._proc.stdin.fileno(), False)
-        os.set_blocking(self._proc.stdout.fileno(), False)
+            self._command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, bufsize=0, env=self._sidecar_env)
+        try:
+            os.set_blocking(self._proc.stdin.fileno(), False)
+            os.set_blocking(self._proc.stdout.fileno(), False)
+            self._negotiate()
+        except BaseException:
+            self._proc.kill()
+            try:
+                self._proc.wait(timeout=0 if self._restart_needed else 2)
+            except subprocess.TimeoutExpired:
+                pass  # The next lock owner or stop() will reap it.
+            self._close_pipes()
+            raise
+        threading.Thread(target=self._pump_stderr, args=(self._proc.stderr,), daemon=True).start()
+        self._restart_needed = False
+
+    def _negotiate(self):
+        embedder, embedding_model = self.embedder, self.embedding_model
         # Version negotiation happens before any record can land. A configured
         # but incompatible memory is a startup error, not silent memorylessness.
-        probe = self._call({"op": "hello", "protocol": MEMORY_PROTOCOL})
+        probe = self._exchange({"op": "hello", "protocol": MEMORY_PROTOCOL})
         if "err" in probe or probe.get("ok", {}).get("protocol") != MEMORY_PROTOCOL:
             stderr = ""
             try:
-                self._proc.wait(timeout=2)
+                self._proc.wait(timeout=0 if self._restart_needed else 2)
                 stderr = (self._proc.stderr.read() or b"").decode(errors="replace").strip()
             except Exception:
                 pass
-            self._close_pipes()
             raise RuntimeError(
                 "memory sidecar refused to start: " +
                 (stderr or probe.get("err", {}).get("message") or
                  f"expected protocol {MEMORY_PROTOCOL}, got {probe}"))
         grounding = probe["ok"].get("fact_grounding", {})
-        if fact_grounding and not (
+        if self.fact_grounding and not (
                 grounding.get("enabled") is True
                 and grounding.get("roles") == ["fact_support", "fact_revision"]
                 and grounding.get("min_confidence") == 0.8
                 and all(grounding.get(k) is True for k in (
                     "quarantine", "replay_barriers", "extraction_enabled",
                     "current_fact_retrieval_enabled"))):
-            self._proc.terminate()
-            self._proc.wait(timeout=5)
-            self._close_pipes()
             raise RuntimeError("memory sidecar lacks the required fact-only grounding safeguards")
         advertised = probe["ok"].get("embedder", {})
         if advertised.get("mode") != embedder or \
                 advertised.get("model_id") != (embedding_model if embedder == "callback"
                                                 else "sidecar-hash-384-v1"):
-            self._proc.terminate()
-            self._close_pipes()
             raise RuntimeError(
                 f"memory sidecar embedder mismatch: configured {embedder}/{embedding_model}, "
                 f"advertised {advertised}")
         if embedder == "callback":
-            embedding_probe = self._call({"op": "probe_embedding"})
+            embedding_probe = self._exchange({"op": "probe_embedding"})
             if "err" in embedding_probe:
-                self._proc.terminate()
-                self._close_pipes()
                 raise RuntimeError(
                     "memory embedding probe failed: " +
                     embedding_probe["err"].get("message", str(embedding_probe)))
-        # From here the sidecar's stderr streams through to ours.
-        threading.Thread(target=self._pump_stderr, daemon=True).start()
 
-    def _pump_stderr(self):
+    @staticmethod
+    def _pump_stderr(stream):
         try:
-            for line in self._proc.stderr:
+            for line in stream:
                 print(f"[memory] {line.decode(errors='replace').rstrip()}", file=sys.stderr)
         except Exception:
             pass
@@ -1580,7 +1594,10 @@ class PiMemory:
         while data:
             self._wait_pipe(self._proc.stdin, select.POLLOUT)
             try:
-                data = data[os.write(self._proc.stdin.fileno(), data):]
+                written = os.write(self._proc.stdin.fileno(), data)
+                if written:
+                    self._wire_started = True
+                    data = data[written:]
             except BlockingIOError:
                 continue
 
@@ -1599,7 +1616,7 @@ class PiMemory:
         return line
 
     def _call(self, obj, lock_timeout=None):
-        acquired = started = False
+        acquired = False
         try:
             if getattr(self._turn_context, "finalizing", None) is False:
                 return {"err": {"code": "busy", "message": "memory is mid-consolidation"}}
@@ -1610,10 +1627,38 @@ class PiMemory:
                     self._remaining()
                     return {"err": {"code": "busy", "message": "memory is mid-consolidation"}}
             self._remaining()
+            if self._restart_needed:
+                # No negotiation callbacks during reply finalization, and no
+                # replacement on shutdown. Only a later operation may restart.
+                if self._stop.is_set() or getattr(self._turn_context, "finalizing", False):
+                    return {"err": {"code": "dead", "message": "memory sidecar unavailable"}}
+                try:
+                    self._proc.wait(timeout=self._remaining(2.0))
+                    self._close_pipes()
+                    self._remaining()
+                    self._start_sidecar()
+                except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired):
+                    self._remaining()
+                    return {"err": {"code": "dead", "message": "memory sidecar restart failed"}}
+            return self._exchange(obj)
+        except TimeoutError:
+            return {"err": {"code": "deadline", "message": "turn deadline exceeded during memory operation"}}
+        finally:
+            if acquired:
+                self._lock.release()
+
+    def _exchange(self, obj):
+        # The protocol lock covers the entire exchange, including callbacks.
+        # Zero bytes leave a synchronized pipe. A partial line or outstanding
+        # reply requires a fresh generation before any other request.
+        self._wire_started = False
+        dispatched = False
+        try:
+            self._remaining()
             self._id += 1
             sent_id = self._id
-            started = True
             self._send(dict(obj, id=sent_id))
+            dispatched = True
             callbacks = 0
             while True:
                 raw = self._readline()
@@ -1643,14 +1688,15 @@ class PiMemory:
                 self._remaining()
                 return doc
         except TimeoutError:
-            if started:
+            error = {"code": "deadline", "message": "turn deadline exceeded during memory operation"}
+            if self._wire_started:
+                self._restart_needed = True
                 self._proc.kill()
-            return {"err": {"code": "deadline", "message": "turn deadline exceeded during memory operation"}}
+            if dispatched:
+                error["storage_commit"] = "unconfirmed"
+            return {"err": error}
         except (OSError, ValueError) as e:
             return {"err": {"code": "dead", "message": f"memory sidecar: {e}"}}
-        finally:
-            if acquired:
-                self._lock.release()
 
     def _answer(self, callback: dict) -> dict:
         """Answer one model_request. No completer, or a failed completion,
@@ -1739,6 +1785,12 @@ class PiMemory:
                 print("memory: pending record buffer full — oldest dropped", file=sys.stderr)
             if flush:
                 self._flush_pending()
+            # A timed-out draft was never delivered. Do not send it later as
+            # an assistant action when another session resumes the sidecar.
+            if (kind == "agent_action" and receipt.get("reason") == "deadline"
+                    and self._pending and self._pending[-1][1] is receipt):
+                self._pending.pop()
+                receipt["status"] = "record_failed"
             return receipt
         except TimeoutError:
             if flush_first:
@@ -1764,6 +1816,12 @@ class PiMemory:
             else:
                 reason = reply.get("err", {}).get("code", "unknown")
                 if reason in ("busy", "dead", "deadline"):
+                    if reply["err"].get("storage_commit") == "unconfirmed":
+                        # A complete line may already have committed. Keep the
+                        # user's evidence in history, never replay that write.
+                        self._pending.pop(0)
+                        receipt.update(status="unconfirmed", recorded=None, reason=reason,
+                                       storage_commit="unconfirmed")
                     for _, pending_receipt in self._pending:
                         pending_receipt["reason"] = reason
                     break
@@ -2737,11 +2795,12 @@ class PiAgent:
                     try:
                         with self._turn_capacity(deadline, session_id):
                             with scope(deadline) if scope is not None else nullcontext():
-                                result = self._turn_locked(
+                                # _turn_locked owns the last pre-delivery check.
+                                # Saving accepted history or unwinding a context
+                                # cannot retroactively turn it into a timeout.
+                                return self._turn_locked(
                                     session_id, user_message, abort, progress, allowed_tools=allowed_tools,
                                     secrets=secrets, net_allowlist=net_allowlist)
-                            self._check_turn_deadline()
-                            return result
                     except Exception as error:
                         audit_error = _audit_failure_replaced_by(error)
                         if audit_error is None:
@@ -2938,16 +2997,19 @@ class PiAgent:
                     # in the transcript — memory is for what compaction will
                     # eventually forget.
                     record_reply = getattr(self.memory, "record_reply", None) if grounded else None
+                    action = None
                     if record_reply is not None:
-                        record_reply(session_id, render_reply)
+                        action = record_reply(session_id, render_reply)
                     else:
                         render_reply()
                         if self.memory:
                             if not grounded:
                                 self.memory.record(session_id, user_message, "user_message")
                             if reply:
-                                self.memory.record(session_id, reply, "agent_action")
-                    self._check_turn_deadline()
+                                action = self.memory.record(session_id, reply, "agent_action")
+                    # A confirmed action is already durable and must be delivered.
+                    if not (isinstance(action, dict) and action.get("recorded") is True):
+                        self._check_turn_deadline()
                     if assistant_content:
                         messages.append({"role": "assistant", "content": assistant_content})
                     return reply, dict(usage)  # finally persists it

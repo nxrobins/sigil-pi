@@ -583,3 +583,35 @@ def test_ordinary_stateful_tools_keep_the_configured_or_earlier_external_deadlin
     assert proc.stdin.writes == []
     assert agent.store.load("s") == [{"role": "user", "content": "write"}]
     assert not (agent.sandbox_for("s") / "effect").exists()
+
+
+@pytest.mark.parametrize("phase", ["recorded", "saved", "teardown"])
+def test_accepted_reply_is_delivered_even_when_cleanup_crosses_the_deadline(tmp_path, monkeypatch, phase):
+    from contextlib import contextmanager
+    agent, _, clock, _, records, receipt = _grounded_agent(tmp_path, monkeypatch)
+    save = agent.store.save
+
+    def save_and_pause(*args):
+        save(*args)
+        if phase == "saved":
+            clock["now"] += 10
+
+    def record_reply(session, render):
+        records.append((session, render(), "agent_action"))
+        if phase == "recorded":
+            clock["now"] += 10
+        return receipt
+
+    @contextmanager
+    def scope(deadline):
+        yield
+        if phase == "teardown":
+            clock["now"] += 10
+
+    agent.store.save = save_and_pause
+    agent.memory.record_reply = record_reply
+    agent.memory.turn_context = scope
+    assert agent.turn("s", "hello") == "draft"
+    assert clock["now"] > 105
+    assert records[-1] == ("s", "draft", "agent_action")
+    assert agent.store.load("s")[-1]["content"][0]["text"] == "draft"

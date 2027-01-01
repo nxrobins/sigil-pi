@@ -148,29 +148,39 @@ def test_expired_readiness_sends_no_memory_bytes_or_effects(tmp_path, monkeypatc
             if progress == "partial":
                 assert len(writes[-1]) == 7 and b"\n" not in writes[-1]
             assert waits and all(0 < wait <= 1 for wait in waits)
-        memory._proc.wait(timeout=2)
+        old = memory._proc
+        interrupted = callback or progress == "partial"
+        if interrupted:
+            old.wait(timeout=2)
+        else:
+            assert old.poll() is None  # no bytes, protocol still synchronized
         assert observed(tmp_path, "effects") == []
         operations = [req["op"] for req in observed(tmp_path, "requests")]
         assert operations == ["hello", "probe_embedding"] + (["consolidate_all"] if callback else [])
         if callback:
             assert len(callback_calls) == 1
+        elif path == "action":
+            assert receipt["status"] == "record_failed"
+            assert not memory._pending
         elif path != "forget":
             assert memory._pending[-1][1] is receipt
             assert memory._pending[-1][0]["text"] == ("final action" if path == "action" else "new evidence")
             if original_receipt is not None:
                 assert memory._pending[0][1] is original_receipt
                 assert original_receipt["recorded"] is False and original_receipt["reason"] == "deadline"
+        # The same host and root must remain usable for unrelated sessions.
+        with memory.turn_context(time.monotonic() + 2):
+            assert memory.record("fresh", "fresh operation", "user_message")["recorded"] is True
+        assert (memory._proc is not old) is interrupted
+        operations = [req["op"] for req in observed(tmp_path, "requests")]
+        assert operations.count("hello") == operations.count("probe_embedding") == 1 + int(interrupted)
+        effects = observed(tmp_path, "effects")
+        assert effects[-1]["text"] == "fresh operation"
+        assert not any(row.get("text") == "final action" for row in effects)
+        assert sum(row["text"] == "fresh operation" for row in effects) == 1
+        assert operations.count("consolidate_all") == int(callback)
     finally:
         memory.stop()
-    restarted = memory_peer(tmp_path)
-    try:
-        with restarted.turn_context(time.monotonic() + 2):
-            assert restarted.record("fresh", "fresh operation", "user_message")["recorded"] is True
-        effects = observed(tmp_path, "effects")
-        assert len(effects) == 1
-        assert effects[0]["text"] == "fresh operation"
-    finally:
-        restarted.stop()
 
 
 @pytest.mark.parametrize("progress", ["partial", "blocked"])

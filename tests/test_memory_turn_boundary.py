@@ -51,7 +51,7 @@ for line in sys.stdin:
                 continue
         if mode == "slow_records" or (mode == "slow_action" and req["kind"] == "agent_action"):
             time.sleep(0.08 if mode == "slow_records" else 2)
-        if mode == "partial_record":
+        if mode == "partial_record" and req["session"] == "s":
             sys.stdout.write('{"id":')
             sys.stdout.flush()
             time.sleep(5)
@@ -526,8 +526,8 @@ def test_final_flush_failure_preserves_correction_without_recording_a_draft(tmp_
         with pytest.raises(TurnAbandoned if failure == "cancel" else TimeoutError):
             agent.turn_with_usage("s", message, abort=lambda: failure == "cancel" and drafted)
         receipt = agent.memory_delivery_receipt()
-        assert receipt["recorded"] is (failure == "cancel")
-        assert receipt["status"] == ("awaiting_review" if failure == "cancel" else "buffered")
+        assert receipt["recorded"] is (True if failure == "cancel" else None)
+        assert receipt["status"] == ("awaiting_review" if failure == "cancel" else "unconfirmed")
         assert agent.store.load("s") == [{"role": "user", "content": message}]
         assert not [r for r in requests(log) if r.get("kind") == "agent_action"]
     finally:
@@ -612,9 +612,38 @@ def test_partial_sidecar_response_cannot_outlive_the_turn(tmp_path):
         with pytest.raises(TimeoutError, match="deadline"):
             agent.turn("s", "Correction: Nadia no longer lives in Oslo.")
         assert time.monotonic() - start < 0.7
-        assert agent.memory_delivery_receipt()["status"] == "buffered"
+        assert agent.memory_delivery_receipt()["storage_commit"] == "unconfirmed"
         assert agent.store.load("s")[0]["content"].startswith("Correction:")
+        old = memory._proc
+        old.wait(timeout=2)
+        with memory.turn_context(time.monotonic() + 2):
+            assert memory.record("other", "fresh", "user_message")["recorded"] is True
+        assert old is not memory._proc
+        assert [r["op"] for r in requests(log)] == [
+            "hello", "probe_embedding", "record", "hello", "probe_embedding", "record"]
+        assert [r["text"] for r in saved_records(log)] == ["fresh"]
+    finally:
+        memory.stop()
+
+
+def test_replacement_must_readmit_grounding_before_fresh_traffic(tmp_path):
+    memory, log = memory_peer(tmp_path, "partial_record")
+    try:
+        with memory.turn_context(time.monotonic() + 0.15):
+            receipt = memory.record("s", "uncertain", "user_message")
+        assert receipt["storage_commit"] == "unconfirmed"
         memory._proc.wait(timeout=2)
+        # A replacement with a different capability set must fail closed.
+        peer = tmp_path / "peer.py"
+        peer.write_text(PEER.replace('"quarantine": True', '"quarantine": False'))
+        with memory.turn_context(time.monotonic() + 2):
+            assert memory.health()["err"]["code"] == "dead"
+        assert [r["op"] for r in requests(log)] == ["hello", "probe_embedding", "record", "hello"]
+        peer.write_text(PEER)
+        with memory.turn_context(time.monotonic() + 2):
+            assert memory.record("other", "fresh", "user_message")["recorded"] is True
+        assert [r["text"] for r in saved_records(log)] == ["fresh"]
+        assert [r["op"] for r in requests(log)][-3:] == ["hello", "probe_embedding", "record"]
     finally:
         memory.stop()
 
@@ -630,7 +659,9 @@ def test_slow_assistant_record_keeps_user_receipt_and_fails_delivery(tmp_path, s
         assert result["memory_receipt"]["recorded"] is True
         assert result["memory_receipt"]["status"] == "awaiting_review"
         assert len(agent.store.load("s")) == 1
-        assert memory._pending[-1][0]["kind"] == "agent_action"
+        assert not memory._pending
+        assert memory.record("other", "fresh", "user_message")["recorded"] is True
+        assert len([r for r in requests(log) if r.get("kind") == "agent_action"]) == 1
     finally:
         server.shutdown()
         server.server_close()
