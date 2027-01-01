@@ -1485,14 +1485,21 @@ class PiMemory:
         self._command = tuple(cmd)
         self._sidecar_env = sidecar_env
         self._restart_needed = False
+        self._lifecycle = threading.Lock()
         self._start_sidecar()
 
     def _start_sidecar(self):
         """Start with exclusive protocol ownership, including on replacement."""
-        self._read_buffer = b""
-        self._proc = subprocess.Popen(
-            self._command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, bufsize=0, env=self._sidecar_env)
+        # Only process publication competes with shutdown. Never hold this
+        # mutex while waiting for a response or running a callback.
+        with self._lifecycle:
+            if self._stop.is_set():
+                raise RuntimeError("memory sidecar stopped")
+            self._remaining()
+            self._read_buffer = b""
+            self._proc = subprocess.Popen(
+                self._command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, bufsize=0, env=self._sidecar_env)
         try:
             os.set_blocking(self._proc.stdin.fileno(), False)
             os.set_blocking(self._proc.stdout.fileno(), False)
@@ -1627,6 +1634,8 @@ class PiMemory:
                     self._remaining()
                     return {"err": {"code": "busy", "message": "memory is mid-consolidation"}}
             self._remaining()
+            if self._stop.is_set() and obj.get("op") != "shutdown":
+                return {"err": {"code": "dead", "message": "memory sidecar stopped"}}
             if self._restart_needed:
                 # No negotiation callbacks during reply finalization, and no
                 # replacement on shutdown. Only a later operation may restart.
@@ -1785,12 +1794,17 @@ class PiMemory:
                 print("memory: pending record buffer full — oldest dropped", file=sys.stderr)
             if flush:
                 self._flush_pending()
-            # A timed-out draft was never delivered. Do not send it later as
-            # an assistant action when another session resumes the sidecar.
-            if (kind == "agent_action" and receipt.get("reason") == "deadline"
-                    and self._pending and self._pending[-1][1] is receipt):
-                self._pending.pop()
-                receipt["status"] = "record_failed"
+            if kind == "agent_action" and receipt["status"] == "buffered":
+                # Decide while still owning the queue. Another session can
+                # flush this action as soon as we release the guard, even if
+                # a different entry was the one that blocked this flush.
+                try:
+                    self._remaining()
+                except TimeoutError:
+                    self._pending[:] = [entry for entry in self._pending if entry[1] is not receipt]
+                    receipt.update(status="record_failed", reason="deadline")
+                else:
+                    receipt["accepted_for_delivery"] = True
             return receipt
         except TimeoutError:
             if flush_first:
@@ -1975,17 +1989,22 @@ class PiMemory:
                 pass
 
     def stop(self) -> None:
-        self._stop.set()
+        with self._lifecycle:
+            self._stop.set()
+            child = self._proc
         try:
-            self._call({"op": "shutdown"}, lock_timeout=2.0)
+            with self.turn_context(time.monotonic() + 2.0):
+                self._call({"op": "shutdown"}, lock_timeout=2.0)
         except Exception:
             pass
         try:
-            self._proc.terminate()
-            self._proc.wait(timeout=5)
-        except Exception:
-            pass
-        self._close_pipes()
+            child.terminate()
+            child.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait(timeout=2)
+        finally:
+            self._close_pipes()
 
 
 class _TurnQueue:
@@ -3007,8 +3026,10 @@ class PiAgent:
                                 self.memory.record(session_id, user_message, "user_message")
                             if reply:
                                 action = self.memory.record(session_id, reply, "agent_action")
-                    # A confirmed action is already durable and must be delivered.
-                    if not (isinstance(action, dict) and action.get("recorded") is True):
+                    # Once an action is durable or available for another
+                    # session to flush, the reply has been accepted.
+                    if not (isinstance(action, dict) and (
+                            action.get("recorded") is True or action.get("accepted_for_delivery") is True)):
                         self._check_turn_deadline()
                     if assistant_content:
                         messages.append({"role": "assistant", "content": assistant_content})

@@ -141,14 +141,16 @@ deadline. Capability negotiation and chat, extraction and Jev retry waits share
 that deadline; waits stop at expiry without another provider call, and late replies
 fail with the recorded evidence receipt intact. The same absolute deadline bounds memory
 locks, pending-record flushing, sidecar responses and local embedding callbacks.
-The last delivery check precedes accepting the reply. After an assistant
-action is confirmed, saving history or leaving the turn context cannot
-retroactively turn the accepted reply into a timeout.
+The host checks the deadline for a buffered assistant action under the
+queue lock. Expired drafts are removed before another session can flush
+them. Once the host accepts a reply for delivery, saving history and
+leaving the turn context cannot retroactively turn it into a timeout.
 
 If a deadline expires before the first request byte, the memory sidecar
 remains synchronized. A partial frame or an outstanding reply invalidates
 that process. The next operation reaps it and repeats protocol, grounding
 and embedding negotiation on the same store before sending any new request.
+Shutdown prevents new launches and reaps any replacement already started.
 Unsent user evidence may be flushed later. A complete request whose reply
 timed out may already have committed. Its receipt reports `unconfirmed`
 and the host never resends that operation automatically.

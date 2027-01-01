@@ -902,3 +902,92 @@ def test_busy_pending_guard_cannot_deliver_an_unfinalized_draft(tmp_path):
     finally:
         memory._pending_guard.release()
         memory.stop()
+
+
+def test_shutdown_wins_against_restart_paused_before_launch(tmp_path, monkeypatch):
+    memory, log = memory_peer(tmp_path)
+    original = memory._proc
+    original.kill()
+    original.wait(timeout=2)
+    memory._restart_needed = True
+    restarting, resume = threading.Event(), threading.Event()
+    launch = memory._start_sidecar
+    results = []
+
+    def paused_start():
+        restarting.set()
+        assert resume.wait(8)
+        launch()
+
+    monkeypatch.setattr(memory, "_start_sidecar", paused_start)
+    worker = threading.Thread(target=lambda: results.append(memory.health()))
+    worker.start()
+    try:
+        assert restarting.wait(3)
+        memory.stop()  # bounded protocol wait, then shutdown even with a stalled restart
+    finally:
+        resume.set()
+        worker.join(timeout=5)
+        if memory._proc.poll() is None:
+            memory.stop()
+    assert not worker.is_alive()
+    assert memory._proc is original and original.poll() is not None
+    assert results[0]["err"]["code"] == "dead"
+    assert [r["op"] for r in requests(log)] == ["hello", "probe_embedding"]
+
+
+@pytest.mark.parametrize("blocked", ["earlier", "busy", "dead"])
+def test_expired_draft_never_leaves_the_queue_lock(tmp_path, monkeypatch, blocked):
+    memory, log = memory_peer(tmp_path)
+    try:
+        clock = [10.]
+        with monkeypatch.context() as patch:
+            patch.setattr(time, "monotonic", lambda: clock[0])
+
+            def refuse(req, **kw):
+                if blocked != "earlier":
+                    clock[0] = 12.
+                return {"err": {"code": "dead" if blocked == "dead" else "busy"}}
+
+            patch.setattr(memory, "_call", refuse)
+            if blocked == "earlier":
+                memory.record("s", "evidence", "user_message")
+
+            def render():
+                if blocked == "earlier":
+                    clock[0] = 12.
+                return "undelivered"
+
+            with memory.turn_context(11.):
+                action = memory.record_reply("s", render)
+            assert action["status"] == "record_failed" and action["reason"] == "deadline"
+            assert all(req["text"] != "undelivered" for req, _ in memory._pending)
+        assert memory.record("other", "fresh", "user_message")["recorded"] is True
+        saved = [r["text"] for r in saved_records(log)]
+        assert saved == (["evidence", "fresh"] if blocked == "earlier" else ["fresh"])
+    finally:
+        memory.stop()
+
+
+def test_buffered_reply_accepted_under_lock_is_delivered_after_unlock(tmp_path, monkeypatch):
+    memory, log = memory_peer(tmp_path, "record_busy_busy")
+    agent = make_agent(tmp_path, memory, deadline=5)
+    clock = [time.monotonic()]
+    record = memory.record_reply
+
+    def pause_after_acceptance(session, render):
+        action = record(session, render)
+        assert action["status"] == "buffered" and action["accepted_for_delivery"]
+        clock[0] += 10
+        return action
+
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(time, "monotonic", lambda: clock[0])
+            patch.setattr(memory, "record_reply", pause_after_acceptance)
+            reply = agent.turn("s", "Nadia lives in Oslo.")
+        assert agent.store.load("s")[-1]["content"][0]["text"] == reply
+        memory.record("other", "flush", "user_message")
+        assert [r["text"] for r in saved_records(log) if r["kind"] == "agent_action"] == [reply]
+    finally:
+        memory.stop()
